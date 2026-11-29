@@ -49,9 +49,14 @@ fn text(bytes: Vec<u8>) -> String {
 /// Repository root and the path inside it.
 fn locate(path: &str) -> Result<(PathBuf, String), String> {
     let full = fs::canonicalize(path).map_err(|e| format!("{path}: {e}"))?;
-    let dir = if full.is_dir() { full.clone() } else { full.parent().unwrap_or(Path::new("/")).to_path_buf() };
+    let dir = if full.is_dir() {
+        full.clone()
+    } else {
+        full.parent().unwrap_or(Path::new("/")).to_path_buf()
+    };
     let root = PathBuf::from(text(
-        git(&dir, &["rev-parse", "--show-toplevel"]).map_err(|_| format!("{path} is not inside a Git repository"))?,
+        git(&dir, &["rev-parse", "--show-toplevel"])
+            .map_err(|_| format!("{path} is not inside a Git repository"))?,
     ));
     let root = fs::canonicalize(&root).unwrap_or(root);
     let rel = full
@@ -64,11 +69,24 @@ fn locate(path: &str) -> Result<(PathBuf, String), String> {
 
 pub fn info(path: &str) -> Result<GitInfo, String> {
     let (root, rel) = locate(path)?;
-    let branch = git(&root, &["rev-parse", "--abbrev-ref", "HEAD"]).map(text).unwrap_or_default();
-    let mut refs = vec![GitRef { name: "HEAD".into(), kind: "branch", label: format!("HEAD ({branch})") }];
+    let branch = git(&root, &["rev-parse", "--abbrev-ref", "HEAD"])
+        .map(text)
+        .unwrap_or_default();
+    let mut refs = vec![GitRef {
+        name: "HEAD".into(),
+        kind: "branch",
+        label: format!("HEAD ({branch})"),
+    }];
     let listed = git(
         &root,
-        &["for-each-ref", "--sort=-committerdate", "--format=%(refname)", "refs/heads", "refs/remotes", "refs/tags"],
+        &[
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname)",
+            "refs/heads",
+            "refs/remotes",
+            "refs/tags",
+        ],
     )
     .map(text)
     .unwrap_or_default();
@@ -85,20 +103,48 @@ pub fn info(path: &str) -> Result<GitInfo, String> {
         if name.ends_with("/HEAD") {
             continue;
         }
-        refs.push(GitRef { name: name.into(), kind, label: name.into() });
+        refs.push(GitRef {
+            name: name.into(),
+            kind,
+            label: name.into(),
+        });
     }
-    let pathspec = if rel.is_empty() { ".".to_string() } else { rel.clone() };
-    let log = git(&root, &["log", "-n", "30", "--format=%h%x09%ar%x09%s", "--", &pathspec])
-        .map(text)
-        .unwrap_or_default();
+    let pathspec = if rel.is_empty() {
+        ".".to_string()
+    } else {
+        rel.clone()
+    };
+    let log = git(
+        &root,
+        &[
+            "log",
+            "-n",
+            "30",
+            "--format=%h%x09%ar%x09%s",
+            "--",
+            &pathspec,
+        ],
+    )
+    .map(text)
+    .unwrap_or_default();
     for line in log.lines() {
         let mut parts = line.splitn(3, '\t');
-        let (Some(hash), Some(when), Some(subject)) = (parts.next(), parts.next(), parts.next()) else {
+        let (Some(hash), Some(when), Some(subject)) = (parts.next(), parts.next(), parts.next())
+        else {
             continue;
         };
-        refs.push(GitRef { name: hash.into(), kind: "commit", label: format!("{hash} · {when} · {subject}") });
+        refs.push(GitRef {
+            name: hash.into(),
+            kind: "commit",
+            label: format!("{hash} · {when} · {subject}"),
+        });
     }
-    Ok(GitInfo { root: root.to_string_lossy().into_owned(), rel, branch, refs })
+    Ok(GitInfo {
+        root: root.to_string_lossy().into_owned(),
+        rel,
+        branch,
+        refs,
+    })
 }
 
 fn cache_dir() -> PathBuf {
@@ -108,10 +154,15 @@ fn cache_dir() -> PathBuf {
 
 /// Removes snapshots older than a day. Only Seam's own cache folder is touched.
 pub fn prune_snapshots() {
-    let Ok(entries) = fs::read_dir(cache_dir()) else { return };
+    let Ok(entries) = fs::read_dir(cache_dir()) else {
+        return;
+    };
     let limit = SystemTime::now() - Duration::from_secs(24 * 3600);
     for entry in entries.flatten() {
-        let old = entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < limit);
+        let old = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t < limit);
         if old && entry.file_type().is_ok_and(|t| t.is_dir()) {
             let _ = fs::remove_dir_all(entry.path());
         }
@@ -126,20 +177,53 @@ pub fn snapshot(path: &str, reference: &str) -> Result<String, String> {
         return Err("Invalid revision".into());
     }
     let (root, rel) = locate(path)?;
-    let commit = text(git(&root, &["rev-parse", "--verify", "--quiet", &format!("{reference}^{{commit}}")])
-        .map_err(|_| format!("Unknown revision {reference}"))?);
+    let commit = text(
+        git(
+            &root,
+            &[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("{reference}^{{commit}}"),
+            ],
+        )
+        .map_err(|_| format!("Unknown revision {reference}"))?,
+    );
     let label: String = reference
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
-    let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let dest = cache_dir().join(format!("{label}-{}-{stamp}", &commit[..commit.len().min(12)]));
+    let stamp = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let dest = cache_dir().join(format!(
+        "{label}-{}-{stamp}",
+        &commit[..commit.len().min(12)]
+    ));
     fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
-    let target = if rel.is_empty() { dest.clone() } else { dest.join(&rel) };
+    let target = if rel.is_empty() {
+        dest.clone()
+    } else {
+        dest.join(&rel)
+    };
     if Path::new(path).is_dir() {
-        let pathspec = if rel.is_empty() { ".".to_string() } else { rel.clone() };
-        let archive = git(&root, &["archive", "--format=tar", &commit, "--", &pathspec])
-            .map_err(|e| format!("{reference}: {e}"))?;
+        let pathspec = if rel.is_empty() {
+            ".".to_string()
+        } else {
+            rel.clone()
+        };
+        let archive = git(
+            &root,
+            &["archive", "--format=tar", &commit, "--", &pathspec],
+        )
+        .map_err(|e| format!("{reference}: {e}"))?;
         let mut tar = Command::new("tar")
             .arg("-x")
             .arg("-C")
@@ -148,7 +232,11 @@ pub fn snapshot(path: &str, reference: &str) -> Result<String, String> {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| format!("Cannot run tar: {e}"))?;
-        tar.stdin.take().ok_or("tar has no input")?.write_all(&archive).map_err(|e| e.to_string())?;
+        tar.stdin
+            .take()
+            .ok_or("tar has no input")?
+            .write_all(&archive)
+            .map_err(|e| e.to_string())?;
         let done = tar.wait_with_output().map_err(|e| e.to_string())?;
         if !done.status.success() {
             return Err(String::from_utf8_lossy(&done.stderr).trim().to_string());
@@ -179,7 +267,17 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let repo = tmp.path();
         let run = |args: &[&str]| {
-            assert!(Command::new("git").arg("-C").arg(repo).args(args).output().unwrap().status.success(), "{args:?}");
+            assert!(
+                Command::new("git")
+                    .arg("-C")
+                    .arg(repo)
+                    .args(args)
+                    .output()
+                    .unwrap()
+                    .status
+                    .success(),
+                "{args:?}"
+            );
         };
         run(&["init", "-q", "-b", "main"]);
         run(&["config", "user.email", "t@example.invalid"]);
@@ -200,7 +298,10 @@ mod tests {
         let missing = snapshot(repo.join("d/b.txt").to_str().unwrap(), "HEAD").unwrap();
         assert!(!Path::new(&missing).exists());
         let folder = snapshot(repo.join("d").to_str().unwrap(), "main").unwrap();
-        assert_eq!(fs::read_to_string(Path::new(&folder).join("a.txt")).unwrap(), "old\n");
+        assert_eq!(
+            fs::read_to_string(Path::new(&folder).join("a.txt")).unwrap(),
+            "old\n"
+        );
         assert!(!Path::new(&folder).join("b.txt").exists());
         assert!(snapshot(file.to_str().unwrap(), "--output=x").is_err());
         assert!(snapshot(file.to_str().unwrap(), "nope").is_err());

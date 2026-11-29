@@ -142,8 +142,8 @@ export default function MergeEditor(props: Props) {
         if (Math.max(l1, r1) < -2 || Math.min(l0, r0) > h + 2) return;
         if (l1 - l0 < 2) l1 = l0 + 2;
         if (r1 - r0 < 2) r1 = r0 + 2;
-        if (c.left[0] === c.left[1]) l0 -= 1, l1 -= 1;
-        if (c.right[0] === c.right[1]) r0 -= 1, r1 -= 1;
+        if (c.left[0] === c.left[1]) (l0 -= 1), (l1 -= 1);
+        if (c.right[0] === c.right[1]) (r0 -= 1), (r1 -= 1);
         const m = LINK / 2;
         next.push({
           index,
@@ -209,7 +209,9 @@ export default function MergeEditor(props: Props) {
   const request = useRef({ id: 0, key: "", busy: false });
   const versionKey = () => {
     const { left, right } = editors.current;
-    return left && right ? left.getModel()!.getVersionId() + ":" + right.getModel()!.getVersionId() : "";
+    return left && right
+      ? left.getModel()!.getVersionId() + ":" + right.getModel()!.getVersionId()
+      : "";
   };
   const apply = useCallback(
     (result: DiffResult, key: string) => {
@@ -261,7 +263,12 @@ export default function MergeEditor(props: Props) {
         worker.current = w;
       }
       request.current = { id: request.current.id + 1, key, busy: true };
-      worker.current.postMessage({ id: request.current.id, left: a, right: b, options: current.current.options });
+      worker.current.postMessage({
+        id: request.current.id,
+        left: a,
+        right: b,
+        options: current.current.options,
+      });
     },
     [apply],
   );
@@ -285,12 +292,16 @@ export default function MergeEditor(props: Props) {
           const file = files[i];
           const model = monaco.editor.createModel(
             file.text,
-            !current.current.prefs.editor.syntax ? "plaintext" : language({
-              path: file.path,
-              shebang: file.text.startsWith("#!") ? file.text.slice(0, 256).split("\n")[0] : "",
-            }),
+            !current.current.prefs.editor.syntax
+              ? "plaintext"
+              : language({
+                  path: file.path,
+                  shebang: file.text.startsWith("#!") ? file.text.slice(0, 256).split("\n")[0] : "",
+                }),
           );
-          model.setEOL(file.crlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
+          model.setEOL(
+            file.crlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF,
+          );
           const ed = monaco.editor.create(hosts[side].current!, {
             model,
             theme: themeName(current.current.theme),
@@ -311,7 +322,11 @@ export default function MergeEditor(props: Props) {
             // Keep the panes quiet so the highlighted differences stand out.
             renderLineHighlight: "none",
             guides: { indentation: false, bracketPairs: false, highlightActiveIndentation: false },
-            unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false, nonBasicASCII: false },
+            unicodeHighlight: {
+              ambiguousCharacters: false,
+              invisibleCharacters: false,
+              nonBasicASCII: false,
+            },
             matchBrackets: "never",
             occurrencesHighlight: "off",
             selectionHighlight: false,
@@ -346,7 +361,9 @@ export default function MergeEditor(props: Props) {
             model.onDidChangeContent(() => {
               const dirty = model.getAlternativeVersionId() !== docsRef.current?.[side].saved;
               setDocs((prev) =>
-                prev && prev[side].dirty !== dirty ? { ...prev, [side]: { ...prev[side], dirty } } : prev,
+                prev && prev[side].dirty !== dirty
+                  ? { ...prev, [side]: { ...prev[side], dirty } }
+                  : prev,
               );
               window.clearTimeout(timer);
               timer = window.setTimeout(recompute, 180);
@@ -375,7 +392,10 @@ export default function MergeEditor(props: Props) {
               release = requestAnimationFrame(() => (syncing = null));
             }),
           );
-          ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => void saveRef.current(side));
+          ed.addCommand(
+            monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
+            () => void saveRef.current(side),
+          );
         });
         setDocs(state);
         setReady(true);
@@ -419,7 +439,14 @@ export default function MergeEditor(props: Props) {
       });
       monaco.editor.setModelLanguage(
         ed.getModel()!,
-        p.syntax ? language({ path: doc.path, shebang: ed.getModel()!.getLineContent(1).startsWith("#!") ? ed.getModel()!.getLineContent(1) : "" }) : "plaintext",
+        p.syntax
+          ? language({
+              path: doc.path,
+              shebang: ed.getModel()!.getLineContent(1).startsWith("#!")
+                ? ed.getModel()!.getLineContent(1)
+                : "",
+            })
+          : "plaintext",
       );
     }
     draw();
@@ -487,7 +514,9 @@ export default function MergeEditor(props: Props) {
     const model = ed.getModel()!;
     const edit = lineEdit(model, range[0], range[1], content, model.getEOL());
     ed.pushUndoStop();
-    ed.executeEdits("seam-merge", [{ range: monaco.Range.lift(edit.range), text: edit.text, forceMoveMarkers: true }]);
+    ed.executeEdits("seam-merge", [
+      { range: monaco.Range.lift(edit.range), text: edit.text, forceMoveMarkers: true },
+    ]);
     ed.pushUndoStop();
     // Apply immediately so the next click uses fresh blocks.
     recompute();
@@ -563,29 +592,38 @@ export default function MergeEditor(props: Props) {
       const top = ed.getScrollTop();
       const position = ed.getPosition();
       if (model.getValue() !== file.text)
-        model.pushEditOperations([], [{ range: model.getFullModelRange(), text: file.text }], () => null);
-      model.setEOL(file.crlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
+        model.pushEditOperations(
+          [],
+          [{ range: model.getFullModelRange(), text: file.text }],
+          () => null,
+        );
+      model.setEOL(
+        file.crlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF,
+      );
       ed.setScrollTop(top);
       if (position) ed.setPosition(position);
       const saved = model.getAlternativeVersionId();
-      setDocs((prev) =>
-        prev && {
-          ...prev,
-          [side]: {
-            ...prev[side],
-            stamp: file.stamp,
-            saved,
-            dirty: false,
-            missing: file.missing,
-            deleted: false,
-            ignored: undefined,
+      setDocs(
+        (prev) =>
+          prev && {
+            ...prev,
+            [side]: {
+              ...prev[side],
+              stamp: file.stamp,
+              saved,
+              dirty: false,
+              missing: file.missing,
+              deleted: false,
+              ignored: undefined,
+            },
           },
-        },
       );
       setChanged((c) => ({ ...c, [side]: undefined }));
     } catch (e) {
       // Keep the open text; the file may be mid-write or no longer readable as text.
-      setNote(t("Could not reload the {side} file: {error}", { side: sideName[side], error: tError(e) }));
+      setNote(
+        t("Could not reload the {side} file: {error}", { side: sideName[side], error: tError(e) }),
+      );
     }
   };
   const checking = useRef(false);
@@ -605,7 +643,8 @@ export default function MergeEditor(props: Props) {
             setDocs((prev) => prev && { ...prev, [side]: { ...prev[side], deleted: true } });
             setChanged((c) => ({ ...c, [side]: { kind: "deleted", stamp: now } }));
           }
-        } else if (!doc.dirty && current.current.prefs.files.autoReload) void reloadRef.current(side);
+        } else if (!doc.dirty && current.current.prefs.files.autoReload)
+          void reloadRef.current(side);
         else setChanged((c) => ({ ...c, [side]: { kind: "changed", stamp: now } }));
       });
     } catch {
@@ -647,8 +686,16 @@ export default function MergeEditor(props: Props) {
       if (now === "") {
         setDocs((prev) => prev && { ...prev, [side]: { ...prev[side], deleted: true } });
         const ok = await ask(
-          t("{path}\n\nwas deleted by another program after you opened it. Saving creates it again with your version. Folders above it are created if needed.", { path: doc.path }),
-          { title: t("File deleted on disk"), kind: "warning", okLabel: t("Save anyway"), cancelLabel: t("Cancel") },
+          t(
+            "{path}\n\nwas deleted by another program after you opened it. Saving creates it again with your version. Folders above it are created if needed.",
+            { path: doc.path },
+          ),
+          {
+            title: t("File deleted on disk"),
+            kind: "warning",
+            okLabel: t("Save anyway"),
+            cancelLabel: t("Cancel"),
+          },
         ).catch(() => false);
         if (!ok) return;
         return save(side, true);
@@ -657,32 +704,41 @@ export default function MergeEditor(props: Props) {
     try {
       const stamp = await api.saveText(doc.path, model.getValue(), force ? null : doc.stamp);
       setChanged((c) => ({ ...c, [side]: undefined }));
-      setDocs((prev) =>
-        prev && {
-          ...prev,
-          [side]: {
-            ...prev[side],
-            ignored: undefined,
-            deleted: false,
-            stamp,
-            saved: version,
-            missing: false,
-            dirty: model.getAlternativeVersionId() !== version,
+      setDocs(
+        (prev) =>
+          prev && {
+            ...prev,
+            [side]: {
+              ...prev[side],
+              ignored: undefined,
+              deleted: false,
+              stamp,
+              saved: version,
+              missing: false,
+              dirty: model.getAlternativeVersionId() !== version,
+            },
           },
-        },
       );
       current.current.onSaved();
     } catch (e) {
       const text = String(e);
       if (text.startsWith("CONFLICT:")) {
-        const overwrite = await ask(t("{path} changed on disk since it was opened.\nOverwrite it with your version?", { path: text.slice(9).replace(/ changed on disk since it was opened\.$/, "") }), {
-          title: t("File changed on disk"),
-          kind: "warning",
-          okLabel: t("Overwrite"),
-          cancelLabel: t("Cancel"),
-        }).catch(() => false);
+        const overwrite = await ask(
+          t("{path} changed on disk since it was opened.\nOverwrite it with your version?", {
+            path: text.slice(9).replace(/ changed on disk since it was opened\.$/, ""),
+          }),
+          {
+            title: t("File changed on disk"),
+            kind: "warning",
+            okLabel: t("Overwrite"),
+            cancelLabel: t("Cancel"),
+          },
+        ).catch(() => false);
         if (overwrite) await save(side, true);
-      } else await message(tError(text), { title: t("Unable to save"), kind: "error" }).catch(() => setError(text));
+      } else
+        await message(tError(text), { title: t("Unable to save"), kind: "error" }).catch(() =>
+          setError(text),
+        );
     }
   };
   const saveRef = useRef(save);
@@ -700,7 +756,9 @@ export default function MergeEditor(props: Props) {
       props.paths.right,
     );
     if (!text) {
-      await message(t("The files have no differences with the current options."), { title: t("Export patch") }).catch(() => {});
+      await message(t("The files have no differences with the current options."), {
+        title: t("Export patch"),
+      }).catch(() => {});
       return;
     }
     const target = await saveDialog({
@@ -712,7 +770,9 @@ export default function MergeEditor(props: Props) {
     try {
       await api.saveText(target, text, null);
     } catch (e) {
-      await message(tError(e), { title: t("Unable to export patch"), kind: "error" }).catch(() => {});
+      await message(tError(e), { title: t("Unable to export patch"), kind: "error" }).catch(
+        () => {},
+      );
     }
   };
   const focusedEditor = () => editors.current[focused.current];
@@ -737,12 +797,17 @@ export default function MergeEditor(props: Props) {
         const edited = sides.filter((s) => d[s].dirty);
         if (
           edited.length &&
-          !(await ask(t("Discard unsaved edits in {sides} and reload from disk?", { sides: edited.map((s) => names[s]).join(t(" and ")) }), {
-            title: t("Reload from disk"),
-            kind: "warning",
-            okLabel: t("Discard and reload"),
-            cancelLabel: t("Cancel"),
-          }).catch(() => false))
+          !(await ask(
+            t("Discard unsaved edits in {sides} and reload from disk?", {
+              sides: edited.map((s) => names[s]).join(t(" and ")),
+            }),
+            {
+              title: t("Reload from disk"),
+              kind: "warning",
+              okLabel: t("Discard and reload"),
+              cancelLabel: t("Cancel"),
+            },
+          ).catch(() => false))
         )
           return;
         for (const side of sides) if (!d[side].missing || !d[side].dirty) await reload(side);
@@ -763,14 +828,22 @@ export default function MergeEditor(props: Props) {
     mode === "delete"
       ? t("Delete this block from {side} (Ctrl)", { side: sideName[from] })
       : mode === "insert"
-        ? t("Insert this block into {side} below its block (Shift)", { side: sideName[other(from)] })
-        : t("Replace the {side} block with this one (Alt+{key})", { side: sideName[other(from)], key: from === "left" ? "→" : "←" });
+        ? t("Insert this block into {side} below its block (Shift)", {
+            side: sideName[other(from)],
+          })
+        : t("Replace the {side} block with this one (Alt+{key})", {
+            side: sideName[other(from)],
+            key: from === "left" ? "→" : "←",
+          });
   return (
     <div className="workspace merge">
       <div className="merge-heads">
         {sides.map((side) => (
           <div className={"merge-head " + side} key={side}>
-            <span className={"merge-path" + (docs?.[side].dirty ? " dirty" : "")} title={props.paths[side]}>
+            <span
+              className={"merge-path" + (docs?.[side].dirty ? " dirty" : "")}
+              title={props.paths[side]}
+            >
               <bdi>
                 {docs?.[side].dirty ? "● " : ""}
                 {props.labels?.[side] ?? props.paths[side]}
@@ -778,12 +851,18 @@ export default function MergeEditor(props: Props) {
             </span>
             {props.readOnly?.[side] && <span className="merge-badge">{t("read-only")}</span>}
             {docs?.[side].deleted && (
-              <span className="merge-badge deleted" title={t("Deleted by another program. Saving creates the file again.")}>
+              <span
+                className="merge-badge deleted"
+                title={t("Deleted by another program. Saving creates the file again.")}
+              >
                 {t("deleted on disk")}
               </span>
             )}
             {docs?.[side].missing && (
-              <span className="merge-new" title={t("This file does not exist yet. Saving creates it.")}>
+              <span
+                className="merge-new"
+                title={t("This file does not exist yet. Saving creates it.")}
+              >
                 {t("new file")}
               </span>
             )}
@@ -797,11 +876,24 @@ export default function MergeEditor(props: Props) {
             </button>
           </div>
         ))}
-        <div className="merge-nav" title={count ? plural(count, "{n} difference", "{n} differences") : t("No differences")}>
-          <button className="square" disabled={!count} onClick={() => go(false)} title={t("Previous difference (Shift+F7 / Alt+Up)")}>
+        <div
+          className="merge-nav"
+          title={count ? plural(count, "{n} difference", "{n} differences") : t("No differences")}
+        >
+          <button
+            className="square"
+            disabled={!count}
+            onClick={() => go(false)}
+            title={t("Previous difference (Shift+F7 / Alt+Up)")}
+          >
             <ChevronUp size={15} />
           </button>
-          <button className="square" disabled={!count} onClick={() => go(true)} title={t("Next difference (F7 / Alt+Down)")}>
+          <button
+            className="square"
+            disabled={!count}
+            onClick={() => go(true)}
+            title={t("Next difference (F7 / Alt+Down)")}
+          >
             <ChevronDown size={15} />
           </button>
         </div>
@@ -817,8 +909,12 @@ export default function MergeEditor(props: Props) {
                   <>
                     <span>
                       {c.kind === "deleted"
-                        ? t("The {side} file was deleted on disk. Saving recreates it.", { side: sideName[side] })
-                        : t("The {side} file changed on disk and you have unsaved edits.", { side: sideName[side] })}
+                        ? t("The {side} file was deleted on disk. Saving recreates it.", {
+                            side: sideName[side],
+                          })
+                        : t("The {side} file changed on disk and you have unsaved edits.", {
+                            side: sideName[side],
+                          })}
                     </span>
                     {c.kind === "changed" && (
                       <button className="outline" onClick={() => void reload(side)}>
@@ -840,7 +936,11 @@ export default function MergeEditor(props: Props) {
         <div className={"merge-link mode-" + mode} ref={link}>
           <svg width={LINK} height={height} aria-hidden="true">
             {bands.map((b) => (
-              <path key={b.index} d={b.d} className={"band band-" + b.kind + (b.index === selected ? " active" : "")} />
+              <path
+                key={b.index}
+                d={b.d}
+                className={"band band-" + b.kind + (b.index === selected ? " active" : "")}
+              />
             ))}
           </svg>
           {bands.map((b) =>

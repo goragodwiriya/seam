@@ -2,16 +2,16 @@ use crate::exclusions::Exclusions;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashSet},
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Mutex,
-    },
-    time::{Duration, Instant},
     ffi::OsString,
     fs::{self, File, FileType, OpenOptions},
     io::{self, Read},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Mutex,
+    },
+    time::{Duration, Instant},
 };
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,7 +44,7 @@ impl SideInfo {
     fn inspect(&mut self, path: &Path) -> io::Result<()> {
         let metadata = fs::symlink_metadata(path)?;
         self.kind = kind(metadata.file_type());
-        self.size = metadata.is_file().then(|| metadata.len());
+        self.size = metadata.is_file().then_some(metadata.len());
         self.modified_ms = Some(
             metadata
                 .mtime()
@@ -206,8 +206,10 @@ pub struct FolderDiff {
     excluded: usize,
     /// Visible entry ids for the last filter and collapse state, so scrolling
     /// through a large tree does not recompute visibility for every chunk.
-    visible: Mutex<Option<(Vec<Status>, Vec<String>, String, bool, u64, Vec<usize>)>>,
+    visible: Mutex<Option<VisibleCache>>,
 }
+/// Statuses, collapsed paths, name query, found-only flag and search generation → visible ids.
+type VisibleCache = (Vec<Status>, Vec<String>, String, bool, u64, Vec<usize>);
 
 /// Scan progress: `phase` is "scan" while listing entries and "compare" while
 /// reading files of equal size; `total` is known only in the compare phase.
@@ -518,7 +520,10 @@ impl FolderDiff {
         }
         let sizes: Vec<bool> = pending
             .iter()
-            .map(|(i, _, _)| entries[*i].left.as_ref().and_then(|s| s.size) == entries[*i].right.as_ref().and_then(|s| s.size))
+            .map(|(i, _, _)| {
+                entries[*i].left.as_ref().and_then(|s| s.size)
+                    == entries[*i].right.as_ref().and_then(|s| s.size)
+            })
             .collect();
         for (index, result) in compare_all(&pending, &sizes, options, &cancelled, &mut throttle)? {
             let entry = &mut entries[index];
@@ -539,10 +544,8 @@ impl FolderDiff {
         for i in (0..entries.len()).rev() {
             if let Some(p) = entries[i].parent {
                 entries[p].expandable = true;
-                if entries[i].status != Status::Same {
-                    if entries[p].status == Status::Same {
-                        entries[p].status = Status::Modified;
-                    }
+                if entries[i].status != Status::Same && entries[p].status == Status::Same {
+                    entries[p].status = Status::Modified;
                 }
             }
         }
@@ -573,7 +576,11 @@ impl FolderDiff {
     /// Finds files whose text contains `needle` (or matches it as a regex) on
     /// either side. A newer search cancels a running one. Returns the match count.
     pub fn search(&self, needle: &str, regex: bool, case_sensitive: bool) -> Result<usize, String> {
-        let pattern = if regex { needle.to_string() } else { regex::escape(needle) };
+        let pattern = if regex {
+            needle.to_string()
+        } else {
+            regex::escape(needle)
+        };
         let matcher = regex::bytes::RegexBuilder::new(&pattern)
             .case_insensitive(!case_sensitive)
             .multi_line(true)
@@ -584,10 +591,16 @@ impl FolderDiff {
         let files: Vec<&Entry> = self
             .entries
             .iter()
-            .filter(|e| [&e.left, &e.right].iter().any(|s| s.as_ref().is_some_and(|s| s.kind == "file")))
+            .filter(|e| {
+                [&e.left, &e.right]
+                    .iter()
+                    .any(|s| s.as_ref().is_some_and(|s| s.kind == "file"))
+            })
             .collect();
         let next = AtomicUsize::new(0);
-        let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(2, 8);
+        let workers = std::thread::available_parallelism()
+            .map_or(4, |n| n.get())
+            .clamp(2, 8);
         let hits: Vec<usize> = std::thread::scope(|scope| {
             let handles: Vec<_> = (0..workers)
                 .map(|_| {
@@ -613,7 +626,10 @@ impl FolderDiff {
                     })
                 })
                 .collect();
-            handles.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
+            handles
+                .into_iter()
+                .flat_map(|h| h.join().unwrap_or_default())
+                .collect()
         });
         if cancelled() {
             return Err("Search replaced".into());
@@ -659,11 +675,22 @@ impl FolderDiff {
         }
         plan
     }
-    fn visible_ids(&self, statuses: &[Status], collapsed: &[String], query: &str, found_only: bool) -> Vec<usize> {
+    fn visible_ids(
+        &self,
+        statuses: &[Status],
+        collapsed: &[String],
+        query: &str,
+        found_only: bool,
+    ) -> Vec<usize> {
         let generation = self.search_generation.load(Ordering::SeqCst);
         if let Ok(cache) = self.visible.lock() {
             if let Some((st, co, q, f, g, ids)) = cache.as_ref() {
-                if st == statuses && co == collapsed && q == query && *f == found_only && (!found_only || *g == generation) {
+                if st == statuses
+                    && co == collapsed
+                    && q == query
+                    && *f == found_only
+                    && (!found_only || *g == generation)
+                {
                     return ids.clone();
                 }
             }
@@ -701,7 +728,14 @@ impl FolderDiff {
             }
         }
         if let Ok(mut cache) = self.visible.lock() {
-            *cache = Some((statuses.to_vec(), collapsed.to_vec(), query.to_owned(), found_only, generation, ids.clone()));
+            *cache = Some((
+                statuses.to_vec(),
+                collapsed.to_vec(),
+                query.to_owned(),
+                found_only,
+                generation,
+                ids.clone(),
+            ));
         }
         ids
     }
@@ -749,7 +783,15 @@ mod tests {
         }
         fs::write(a.join("src/keep/left"), b"abc").unwrap();
         let filters = Exclusions::compile(&["src/cache".into(), "*.{bak,swp}".into()]).unwrap();
-        let diff = FolderDiff::scan(&a, &b, &filters, &FolderOptions::default(), || false, &|_| {}).unwrap();
+        let diff = FolderDiff::scan(
+            &a,
+            &b,
+            &filters,
+            &FolderOptions::default(),
+            || false,
+            &|_| {},
+        )
+        .unwrap();
         assert_eq!(diff.summary(1).excluded, 2);
         assert_eq!(diff.entries.len(), 4);
         assert_eq!(diff.summary(1).differences, 3);
@@ -761,12 +803,28 @@ mod tests {
         assert!(row.right.is_none());
         assert!(row.can_open);
         let root_path = page.rows[0].path.clone();
-        assert_eq!(diff.listing(0, 100, &[Status::LeftOnly], &[root_path], "", false).total, 1);
+        assert_eq!(
+            diff.listing(0, 100, &[Status::LeftOnly], &[root_path], "", false)
+                .total,
+            1
+        );
         assert_eq!(diff.listing(0, 100, &[], &[], "", false).total, 0);
-        assert_eq!(diff.listing(1, 1, &[Status::LeftOnly], &[], "", false).rows.len(), 1);
+        assert_eq!(
+            diff.listing(1, 1, &[Status::LeftOnly], &[], "", false)
+                .rows
+                .len(),
+            1
+        );
         // The query keeps matching rows and their ancestors.
         let found = diff.listing(0, 100, &[Status::LeftOnly], &[], "LEFT", false);
-        assert_eq!(found.rows.iter().map(|r| r.path.as_str()).collect::<Vec<_>>(), ["src", "src/keep", "src/keep/left"]);
+        assert_eq!(
+            found
+                .rows
+                .iter()
+                .map(|r| r.path.as_str())
+                .collect::<Vec<_>>(),
+            ["src", "src/keep", "src/keep/left"]
+        );
         assert!(Exclusions::compile(&["[".into()]).is_err());
     }
     #[test]
@@ -785,7 +843,15 @@ mod tests {
         fs::create_dir(b.join("changed-type")).unwrap();
         fs::create_dir(a.join("empty")).unwrap();
         fs::write(b.join("extra"), b"").unwrap();
-        let diff = FolderDiff::scan(&a, &b, &Exclusions::compile(&[]).unwrap(), &FolderOptions::default(), || false, &|_| {}).unwrap();
+        let diff = FolderDiff::scan(
+            &a,
+            &b,
+            &Exclusions::compile(&[]).unwrap(),
+            &FolderOptions::default(),
+            || false,
+            &|_| {},
+        )
+        .unwrap();
         assert_eq!(diff.summary(1).differences, 5);
         for (path, status) in [
             ("empty", Status::LeftOnly),
@@ -801,7 +867,15 @@ mod tests {
                 .iter()
                 .any(|e| e.path == path && e.status == status));
         }
-        assert!(FolderDiff::scan(&a, &b, &Exclusions::compile(&[]).unwrap(), &FolderOptions::default(), || true, &|_| {}).is_err());
+        assert!(FolderDiff::scan(
+            &a,
+            &b,
+            &Exclusions::compile(&[]).unwrap(),
+            &FolderOptions::default(),
+            || true,
+            &|_| {}
+        )
+        .is_err());
     }
 
     /// Times a real pair: SEAM_BENCH_A=… SEAM_BENCH_B=… cargo test --release bench_folders -- --ignored --nocapture
@@ -812,16 +886,33 @@ mod tests {
             return;
         };
         let started = Instant::now();
-        let diff = FolderDiff::scan(Path::new(&a), Path::new(&b), &Exclusions::compile(&[]).unwrap(), &FolderOptions::default(), || false, &|_| {}).unwrap();
+        let diff = FolderDiff::scan(
+            Path::new(&a),
+            Path::new(&b),
+            &Exclusions::compile(&[]).unwrap(),
+            &FolderOptions::default(),
+            || false,
+            &|_| {},
+        )
+        .unwrap();
         let scanned = started.elapsed();
         let started = Instant::now();
-        let all = [Status::Same, Status::Modified, Status::LeftOnly, Status::RightOnly, Status::TypeChanged, Status::Error];
+        let all = [
+            Status::Same,
+            Status::Modified,
+            Status::LeftOnly,
+            Status::RightOnly,
+            Status::TypeChanged,
+            Status::Error,
+        ];
         let total = diff.listing(0, 500, &all, &[], "", false).total;
         let first = started.elapsed();
         let started = Instant::now();
         diff.listing(total / 2, 500, &all, &[], "", false);
         let cached = started.elapsed();
-        println!("entries {total}, scan {scanned:?}, first listing {first:?}, cached listing {cached:?}");
+        println!(
+            "entries {total}, scan {scanned:?}, first listing {first:?}, cached listing {cached:?}"
+        );
     }
 
     #[test]
@@ -842,10 +933,15 @@ mod tests {
         fs::write(a.join("onlyleft/deep/f"), "f").unwrap();
         fs::write(b.join("extra.txt"), "Needle\n").unwrap();
         let none = Exclusions::compile(&[]).unwrap();
-        let status = |d: &FolderDiff, p: &str| d.entries.iter().find(|e| e.path == p).unwrap().status;
-        let plain = FolderDiff::scan(&a, &b, &none, &FolderOptions::default(), || false, &|_| {}).unwrap();
+        let status =
+            |d: &FolderDiff, p: &str| d.entries.iter().find(|e| e.path == p).unwrap().status;
+        let plain =
+            FolderDiff::scan(&a, &b, &none, &FolderOptions::default(), || false, &|_| {}).unwrap();
         assert!(status(&plain, "eol.txt") == Status::Modified);
-        let eol = FolderOptions { ignore_eol: true, ..Default::default() };
+        let eol = FolderOptions {
+            ignore_eol: true,
+            ..Default::default()
+        };
         let d = FolderDiff::scan(&a, &b, &none, &eol, || false, &|_| {}).unwrap();
         assert!(status(&d, "eol.txt") == Status::Same);
         assert!(status(&d, "ws.txt") == Status::Modified);
@@ -858,23 +954,42 @@ mod tests {
         let d = FolderDiff::scan(&a, &b, &none, &loose, || false, &|_| {}).unwrap();
         assert!(status(&d, "ws.txt") == Status::Same);
         assert!(status(&d, "real.txt") == Status::Modified);
-        assert!(d.entries.iter().find(|e| e.path == "ws.txt").unwrap().detail.is_some());
+        assert!(d
+            .entries
+            .iter()
+            .find(|e| e.path == "ws.txt")
+            .unwrap()
+            .detail
+            .is_some());
         // Shallow mode trusts equal size and time without reading.
         fs::write(b.join("real.txt"), "x\n").unwrap();
         fs::write(a.join("real.txt"), "z\n").unwrap();
         let t = fs::metadata(a.join("real.txt")).unwrap();
         keep_mtime(&b.join("real.txt"), &t);
-        let shallow = FolderOptions { shallow: true, ..Default::default() };
+        let shallow = FolderOptions {
+            shallow: true,
+            ..Default::default()
+        };
         let d = FolderDiff::scan(&a, &b, &none, &shallow, || false, &|_| {}).unwrap();
         assert!(status(&d, "real.txt") == Status::Same);
 
         assert_eq!(plain.search("NEEDLE", false, false).unwrap(), 2);
         assert_eq!(plain.search("NEEDLE", false, true).unwrap(), 0);
         assert_eq!(plain.search("^needle", true, true).unwrap(), 1);
-        let all = [Status::Same, Status::Modified, Status::LeftOnly, Status::RightOnly, Status::TypeChanged, Status::Error];
+        let all = [
+            Status::Same,
+            Status::Modified,
+            Status::LeftOnly,
+            Status::RightOnly,
+            Status::TypeChanged,
+            Status::Error,
+        ];
         plain.search("needle", false, false).unwrap();
         let rows = plain.listing(0, 100, &all, &[], "", true).rows;
-        assert_eq!(rows.iter().map(|r| r.path.as_str()).collect::<Vec<_>>(), ["extra.txt", "sub", "sub/new.txt"]);
+        assert_eq!(
+            rows.iter().map(|r| r.path.as_str()).collect::<Vec<_>>(),
+            ["extra.txt", "sub", "sub/new.txt"]
+        );
 
         let plan = plain.sync_plan(Side::Left, true);
         assert_eq!(plan.create, ["onlyleft", "sub/new.txt"]);
@@ -888,8 +1003,14 @@ mod tests {
         use std::os::unix::ffi::OsStrExt;
         let c = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
         let t = [
-            libc::timespec { tv_sec: meta.atime(), tv_nsec: meta.atime_nsec() },
-            libc::timespec { tv_sec: meta.mtime(), tv_nsec: meta.mtime_nsec() },
+            libc::timespec {
+                tv_sec: meta.atime(),
+                tv_nsec: meta.atime_nsec(),
+            },
+            libc::timespec {
+                tv_sec: meta.mtime(),
+                tv_nsec: meta.mtime_nsec(),
+            },
         ];
         unsafe { libc::utimensat(libc::AT_FDCWD, c.as_ptr(), t.as_ptr(), 0) };
     }

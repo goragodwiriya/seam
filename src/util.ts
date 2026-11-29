@@ -3,9 +3,7 @@ import type { Paths } from "./protocol";
 
 export function saved<T>(key: string, fallback: T): T {
   try {
-    return (
-      JSON.parse(localStorage.getItem("seam." + key) ?? "null") ?? fallback
-    );
+    return JSON.parse(localStorage.getItem("seam." + key) ?? "null") ?? fallback;
   } catch {
     return fallback;
   }
@@ -25,8 +23,7 @@ export function bytes(n: number) {
     ["B", "KiB", "MiB", "GiB"][i]
   );
 }
-export const basename = (path: string) =>
-  path.replace(/\/+$/, "").split("/").pop() || path;
+export const basename = (path: string) => path.replace(/\/+$/, "").split("/").pop() || path;
 /** Side names in the current interface language. */
 export const sideName = {
   get left() {

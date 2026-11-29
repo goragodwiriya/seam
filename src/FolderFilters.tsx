@@ -46,8 +46,7 @@ export const initialFilters: Preferences = {
     {
       name: "OS metadata",
       active: true,
-      patterns:
-        ".DS_Store\n._*\nThumbs.db\ndesktop.ini\n.Trashes\n.Spotlight-V100",
+      patterns: ".DS_Store\n._*\nThumbs.db\ndesktop.ini\n.Trashes\n.Spotlight-V100",
     },
     {
       name: "Version control",
@@ -74,9 +73,7 @@ export const initialFilters: Preferences = {
 };
 export function readFilters(): Preferences {
   try {
-    const value = JSON.parse(
-      localStorage.getItem("seam.folderFilters") || "null",
-    );
+    const value = JSON.parse(localStorage.getItem("seam.folderFilters") || "null");
     if (
       Array.isArray(value?.rules) &&
       value.rules.every(
@@ -96,8 +93,10 @@ export function readFilters(): Preferences {
           ? { ...rule, patterns: buildPatterns }
           : rule,
       );
-      const configured = new Set(rules.flatMap(rule => rule.patterns.split("\n").map(p => p.trim())));
-      const missing = projectRule.patterns.split("\n").filter(p => !configured.has(p));
+      const configured = new Set(
+        rules.flatMap((rule) => rule.patterns.split("\n").map((p) => p.trim())),
+      );
+      const missing = projectRule.patterns.split("\n").filter((p) => !configured.has(p));
       if (missing.length) rules.push({ ...projectRule, patterns: missing.join("\n") });
       return { version: 2, rules, statuses: value.statuses };
     }
@@ -192,9 +191,7 @@ export default function FolderFilters({
         </fieldset>
         <fieldset>
           <legend>{t("Exclude from comparison")}</legend>
-          <p>
-            {t("Checked rules skip matching files and entire folders on both sides.")}
-          </p>
+          <p>{t("Checked rules skip matching files and entire folders on both sides.")}</p>
           <div className="rule-list">
             {draft.rules.map((r, i) => (
               <div className="filter-rule" key={i}>
@@ -206,9 +203,7 @@ export default function FolderFilters({
                   />
                   {r.name ? t(r.name) : t("Untitled rule")}
                 </label>
-                <code title={r.patterns}>
-                  {r.patterns.split("\n").join("  ")}
-                </code>
+                <code title={r.patterns}>{r.patterns.split("\n").join("  ")}</code>
                 <button
                   onClick={() => select(selected === i ? null : i)}
                   aria-label={t("Edit {name}", { name: r.name })}
@@ -223,10 +218,7 @@ export default function FolderFilters({
               select(draft.rules.length);
               setDraft({
                 ...draft,
-                rules: [
-                  ...draft.rules,
-                  { name: "Custom rule", active: true, patterns: "" },
-                ],
+                rules: [...draft.rules, { name: "Custom rule", active: true, patterns: "" }],
               });
             }}
           >
@@ -248,14 +240,12 @@ export default function FolderFilters({
                   rows={4}
                   value={rule.patterns}
                   placeholder={"cache\n*.log\nassets/generated"}
-                  onChange={(e) =>
-                    update(selected, { patterns: e.target.value })
-                  }
+                  onChange={(e) => update(selected, { patterns: e.target.value })}
                 />
               </label>
               <p>
-                A name matches at any depth. Use / for a path relative to the
-                selected folder, and ** to match across folders.
+                A name matches at any depth. Use / for a path relative to the selected folder, and
+                ** to match across folders.
               </p>
               <button
                 onClick={() => {
@@ -280,11 +270,7 @@ export default function FolderFilters({
       )}
       <div className="filter-footer">
         <button onClick={onClose}>{t("Cancel")}</button>
-        <button
-          className="filled"
-          disabled={saving}
-          onClick={() => void apply()}
-        >
+        <button className="filled" disabled={saving} onClick={() => void apply()}>
           {t("Apply filters")}
         </button>
       </div>

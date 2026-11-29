@@ -2,8 +2,6 @@ import { lang, t, tDetail, tError } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import {
-  ArrowLeft,
-  ArrowRight,
   ChevronDown,
   ChevronRight,
   File,
@@ -67,7 +65,11 @@ const formats = new Map<string, Intl.DateTimeFormat>();
 function formatDate(ms: number) {
   const tag = lang() === "th" ? "th-TH" : "en-GB";
   let f = formats.get(tag);
-  if (!f) formats.set(tag, (f = new Intl.DateTimeFormat(tag, { dateStyle: "short", timeStyle: "short" })));
+  if (!f)
+    formats.set(
+      tag,
+      (f = new Intl.DateTimeFormat(tag, { dateStyle: "short", timeStyle: "short" })),
+    );
   return f.format(ms);
 }
 function size(n: number | null) {
@@ -103,13 +105,7 @@ function SideCells({
     );
   const parts = entry.path.split("/");
   const isFolder = item.kind === "folder";
-  const Icon = isFolder
-    ? closed
-      ? Folder
-      : FolderOpen
-    : item.kind === "link"
-      ? Link2
-      : File;
+  const Icon = isFolder ? (closed ? Folder : FolderOpen) : item.kind === "link" ? Link2 : File;
   const label = parts[parts.length - 1];
   const content = (
     <>
@@ -124,9 +120,7 @@ function SideCells({
           {isFolder && entry.expandable ? (
             <button
               className="tree-toggle"
-              aria-label={
-                t(closed ? "Expand {path}" : "Collapse {path}", { path: entry.path })
-              }
+              aria-label={t(closed ? "Expand {path}" : "Collapse {path}", { path: entry.path })}
               aria-expanded={!closed}
               onClick={toggle}
             >
@@ -139,7 +133,11 @@ function SideCells({
             <button
               className="tree-name file-link"
               title={
-                (entry.left && entry.right ? t("Open file diff") : t("Open against an empty file")) + " · " + entry.path
+                (entry.left && entry.right
+                  ? t("Open file diff")
+                  : t("Open against an empty file")) +
+                " · " +
+                entry.path
               }
               onClick={open}
             >
@@ -160,11 +158,7 @@ function SideCells({
       </td>
       <td
         className="tree-date"
-        title={
-          item.modifiedMs === null
-            ? undefined
-            : new Date(item.modifiedMs).toLocaleString()
-        }
+        title={item.modifiedMs === null ? undefined : new Date(item.modifiedMs).toLocaleString()}
       >
         {item.modifiedMs === null ? "—" : formatDate(item.modifiedMs)}
       </td>
@@ -225,13 +219,21 @@ export default function Folders({
   const nameQuery = searchMode === "names" ? query.trim() : "";
   const key =
     (foundOnly ? "found" + found!.gen + "|" : "") +
-    summary.session + "|" + statuses.join(",") + "|" + collapsed.join("\n") + "|" + query.trim();
+    summary.session +
+    "|" +
+    statuses.join(",") +
+    "|" +
+    collapsed.join("\n") +
+    "|" +
+    query.trim();
   const fresh = cache?.key === key;
   const total = cache?.total ?? 0;
   const first = Math.max(0, Math.floor(view.top / ROW) - OVERSCAN);
   const last = Math.min(total, Math.ceil((view.top + view.height) / ROW) + OVERSCAN);
   const fromChunk = Math.floor(first / CHUNK);
-  const toChunk = fresh ? Math.max(fromChunk, Math.floor(Math.max(0, last - 1) / CHUNK)) : fromChunk;
+  const toChunk = fresh
+    ? Math.max(fromChunk, Math.floor(Math.max(0, last - 1) / CHUNK))
+    : fromChunk;
 
   // Load the chunks around the viewport. Until the first chunk for a new
   // scan or filter arrives, the previous rows stay on screen.
@@ -262,9 +264,7 @@ export default function Folders({
     const el = list.current;
     if (!el) return;
     el.scrollTop = memory.scrollTop;
-    const observer = new ResizeObserver(() =>
-      setView((v) => ({ ...v, height: el.clientHeight })),
-    );
+    const observer = new ResizeObserver(() => setView((v) => ({ ...v, height: el.clientHeight })));
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -299,7 +299,15 @@ export default function Folders({
       for (let i = a; i <= b; i++) {
         const r = rowAt(i);
         if (!r) {
-          const all = await api.folderListing(summary.session, a, b - a + 1, statuses, collapsed, nameQuery, foundOnly);
+          const all = await api.folderListing(
+            summary.session,
+            a,
+            b - a + 1,
+            statuses,
+            collapsed,
+            nameQuery,
+            foundOnly,
+          );
           return all.rows;
         }
         rows.push(r);
@@ -309,7 +317,11 @@ export default function Folders({
     [cache, summary.session, statuses, collapsed, nameQuery, foundOnly],
   );
   /** Plain click selects one row, Ctrl toggles, Shift extends from the last clicked row. */
-  async function pick(index: number, e: { ctrlKey: boolean; shiftKey: boolean }, toggleOnly = false) {
+  async function pick(
+    index: number,
+    e: { ctrlKey: boolean; shiftKey: boolean },
+    toggleOnly = false,
+  ) {
     const entry = rowAt(index);
     if (!entry) return;
     const next = new Map(e.ctrlKey || e.shiftKey || toggleOnly ? selected : []);
@@ -330,7 +342,6 @@ export default function Folders({
       setError(String(e));
     }
   }
-  const count = (side: Side) => [...selected.values()].filter((p) => p[side]).length;
   const describe = (items: string[]) =>
     items.length === 1 ? "“" + items[0] + "”" : t("{n} items", { n: items.length });
   const failures = (r: Report) =>
@@ -348,17 +359,27 @@ export default function Folders({
         "Copy {items} from {from} to {to}?\n\nExisting files in {to} are overwritten and folders are merged. Excluded names are skipped.",
         { items: describe(items), from: sideName[from], to: sideName[to] },
       ),
-      { title: t("Copy to {side}", { side: sideName[to] }), kind: "warning", okLabel: t("Copy"), cancelLabel: t("Cancel") },
+      {
+        title: t("Copy to {side}", { side: sideName[to] }),
+        kind: "warning",
+        okLabel: t("Copy"),
+        cancelLabel: t("Cancel"),
+      },
     ).catch(() => false);
     if (!ok) return;
     setWorking(t("Copying…"));
     try {
       const report = await api.copyEntries(paths[from], paths[to], items, exclusions);
       if (report.failed.length)
-        await message(t("{n} item(s) could not be copied:", { n: report.failed.length }) + "\n" + failures(report), {
-          title: t("Copy incomplete"),
-          kind: "error",
-        }).catch(() => {});
+        await message(
+          t("{n} item(s) could not be copied:", { n: report.failed.length }) +
+            "\n" +
+            failures(report),
+          {
+            title: t("Copy incomplete"),
+            kind: "error",
+          },
+        ).catch(() => {});
     } catch (e) {
       setError(String(e));
     }
@@ -367,29 +388,48 @@ export default function Folders({
   async function remove(side: Side) {
     const items = [...selected].filter(([, p]) => p[side]).map(([path]) => path);
     if (!items.length) return;
-    const ok = await ask(t("Move {items} in {side} to the Trash?", { items: describe(items), side: sideName[side] }), {
-      title: t("Delete from {side}", { side: sideName[side] }),
-      kind: "warning",
-      okLabel: t("Move to Trash"),
-      cancelLabel: t("Cancel"),
-    }).catch(() => false);
+    const ok = await ask(
+      t("Move {items} in {side} to the Trash?", { items: describe(items), side: sideName[side] }),
+      {
+        title: t("Delete from {side}", { side: sideName[side] }),
+        kind: "warning",
+        okLabel: t("Move to Trash"),
+        cancelLabel: t("Cancel"),
+      },
+    ).catch(() => false);
     if (!ok) return;
     setWorking(t("Deleting…"));
     try {
       let report = await api.deleteEntries(paths[side], items, false);
       if (report.failed.length) {
         const permanent = await ask(
-          report.failed.length + " item(s) could not be moved to the Trash:\n" + failures(report) +
+          report.failed.length +
+            " item(s) could not be moved to the Trash:\n" +
+            failures(report) +
             "\n\nDelete them permanently? This cannot be undone.",
-          { title: t("Trash unavailable"), kind: "warning", okLabel: t("Delete permanently"), cancelLabel: t("Keep them") },
+          {
+            title: t("Trash unavailable"),
+            kind: "warning",
+            okLabel: t("Delete permanently"),
+            cancelLabel: t("Keep them"),
+          },
         ).catch(() => false);
         if (permanent) {
-          report = await api.deleteEntries(paths[side], report.failed.map(([p]) => p), true);
+          report = await api.deleteEntries(
+            paths[side],
+            report.failed.map(([p]) => p),
+            true,
+          );
           if (report.failed.length)
-            await message(t("{n} item(s) could not be deleted:", { n: report.failed.length }) + "\n" + failures(report), {
-              title: t("Delete incomplete"),
-              kind: "error",
-            }).catch(() => {});
+            await message(
+              t("{n} item(s) could not be deleted:", { n: report.failed.length }) +
+                "\n" +
+                failures(report),
+              {
+                title: t("Delete incomplete"),
+                kind: "error",
+              },
+            ).catch(() => {});
         }
       }
     } catch (e) {
@@ -418,7 +458,12 @@ export default function Folders({
     setSearching(true);
     setError("");
     try {
-      const count = await api.folderSearch(summary.session, needle, searchOpts.regex, searchOpts.caseSensitive);
+      const count = await api.folderSearch(
+        summary.session,
+        needle,
+        searchOpts.regex,
+        searchOpts.caseSensitive,
+      );
       setFound({ needle, count, gen: ++searchGen.current });
     } catch (e) {
       if (!String(e).includes("replaced")) setError(String(e));
@@ -445,24 +490,40 @@ export default function Folders({
     const failed: [string, string][] = [];
     try {
       const copies = [...plan.create, ...plan.overwrite];
-      if (copies.length) failed.push(...(await api.copyEntries(paths[from], paths[to], copies, exclusions)).failed);
+      if (copies.length)
+        failed.push(...(await api.copyEntries(paths[from], paths[to], copies, exclusions)).failed);
       if (deleteExtra && plan.delete.length) {
         let report = await api.deleteEntries(paths[to], plan.delete, false);
         if (report.failed.length) {
           const permanent = await ask(
-            report.failed.length + " item(s) could not be moved to the Trash:\n" + failures(report) +
+            report.failed.length +
+              " item(s) could not be moved to the Trash:\n" +
+              failures(report) +
               "\n\nDelete them permanently? This cannot be undone.",
-            { title: t("Trash unavailable"), kind: "warning", okLabel: t("Delete permanently"), cancelLabel: t("Keep them") },
+            {
+              title: t("Trash unavailable"),
+              kind: "warning",
+              okLabel: t("Delete permanently"),
+              cancelLabel: t("Keep them"),
+            },
           ).catch(() => false);
-          if (permanent) report = await api.deleteEntries(paths[to], report.failed.map(([p]) => p), true);
+          if (permanent)
+            report = await api.deleteEntries(
+              paths[to],
+              report.failed.map(([p]) => p),
+              true,
+            );
           failed.push(...report.failed);
         }
       }
       if (failed.length)
-        await message(t("{n} item(s) failed:", { n: failed.length }) + "\n" + failures({ done: 0, failed }), {
-          title: t("Sync incomplete"),
-          kind: "error",
-        }).catch(() => {});
+        await message(
+          t("{n} item(s) failed:", { n: failed.length }) + "\n" + failures({ done: 0, failed }),
+          {
+            title: t("Sync incomplete"),
+            kind: "error",
+          },
+        ).catch(() => {});
     } catch (e) {
       setError(String(e));
     }
@@ -523,11 +584,29 @@ export default function Folders({
           .map((side) => ({ label: sideName[side], run: () => onGit(join(side)) })),
       },
       "-",
-      { label: t("Copy {what} to {side}", { what: subject, side: sideName.right }), disabled: !!working || (!inSelection && !entry.left), run: () => void copy("left") },
-      { label: t("Copy {what} to {side}", { what: subject, side: sideName.left }), disabled: !!working || (!inSelection && !entry.right), run: () => void copy("right") },
+      {
+        label: t("Copy {what} to {side}", { what: subject, side: sideName.right }),
+        disabled: !!working || (!inSelection && !entry.left),
+        run: () => void copy("left"),
+      },
+      {
+        label: t("Copy {what} to {side}", { what: subject, side: sideName.left }),
+        disabled: !!working || (!inSelection && !entry.right),
+        run: () => void copy("right"),
+      },
       "-",
-      { label: t("Delete {what} in {side}…", { what: subject, side: sideName.left }), danger: true, disabled: !!working || (!inSelection && !entry.left), run: () => void remove("left") },
-      { label: t("Delete {what} in {side}…", { what: subject, side: sideName.right }), danger: true, disabled: !!working || (!inSelection && !entry.right), run: () => void remove("right") },
+      {
+        label: t("Delete {what} in {side}…", { what: subject, side: sideName.left }),
+        danger: true,
+        disabled: !!working || (!inSelection && !entry.left),
+        run: () => void remove("left"),
+      },
+      {
+        label: t("Delete {what} in {side}…", { what: subject, side: sideName.right }),
+        danger: true,
+        disabled: !!working || (!inSelection && !entry.right),
+        run: () => void remove("right"),
+      },
     ];
   }
 
@@ -578,8 +657,17 @@ export default function Folders({
           />
         </td>
         <SideCells {...props} side="left" />
-        <td className="tree-divider" title={entry.detail ? tDetail(entry.detail) : statusNames[entry.status]}>
-          <span className={"entry-status " + entry.status + (entry.status === "same" && entry.detail ? " equivalent" : "")}>
+        <td
+          className="tree-divider"
+          title={entry.detail ? tDetail(entry.detail) : statusNames[entry.status]}
+        >
+          <span
+            className={
+              "entry-status " +
+              entry.status +
+              (entry.status === "same" && entry.detail ? " equivalent" : "")
+            }
+          >
             {entry.status === "same" && entry.detail ? t("Equivalent") : statusNames[entry.status]}
           </span>
         </td>
@@ -595,7 +683,10 @@ export default function Folders({
             <button aria-pressed={searchMode === "names"} onClick={() => setSearchMode("names")}>
               {t("Names")}
             </button>
-            <button aria-pressed={searchMode === "contents"} onClick={() => setSearchMode("contents")}>
+            <button
+              aria-pressed={searchMode === "contents"}
+              onClick={() => setSearchMode("contents")}
+            >
               {t("Contents")}
             </button>
           </div>
@@ -628,7 +719,9 @@ export default function Folders({
                 <input
                   type="checkbox"
                   checked={searchOpts.caseSensitive}
-                  onChange={(e) => setSearchOpts({ ...searchOpts, caseSensitive: e.target.checked })}
+                  onChange={(e) =>
+                    setSearchOpts({ ...searchOpts, caseSensitive: e.target.checked })
+                  }
                 />
                 {t("Match case")}
               </label>
@@ -640,7 +733,11 @@ export default function Folders({
                 />
                 {t("Regex")}
               </label>
-              <button className="outline" disabled={!needle || searching} onClick={() => void runSearch()}>
+              <button
+                className="outline"
+                disabled={!needle || searching}
+                onClick={() => void runSearch()}
+              >
                 {t("Search")}
               </button>
             </>
@@ -654,13 +751,22 @@ export default function Folders({
                   ? t("{n} matching rows", { n: total })
                   : ""}
           </span>
-          <button className="square" title={t("Close (Esc)")} aria-label={t("Close filter")} onClick={closeFilter}>
+          <button
+            className="square"
+            title={t("Close (Esc)")}
+            aria-label={t("Close filter")}
+            onClick={closeFilter}
+          >
             <X size={14} />
           </button>
         </div>
       )}
       {refreshing && <div className="folder-progress" aria-label={t("Rescanning")} />}
-      {error && <p role="alert" className="folder-error">{tError(error)}</p>}
+      {error && (
+        <p role="alert" className="folder-error">
+          {tError(error)}
+        </p>
+      )}
       <div
         className="folder-list"
         ref={list}
@@ -678,7 +784,11 @@ export default function Folders({
           }
         }}
       >
-        <table className="paired-tree" aria-label={t("Side-by-side folder comparison")} aria-rowcount={total}>
+        <table
+          className="paired-tree"
+          aria-label={t("Side-by-side folder comparison")}
+          aria-rowcount={total}
+        >
           <colgroup>
             <col className="pick-col" />
             <col className="name-col" />
@@ -785,7 +895,9 @@ function SyncDialog({
   }, []);
   const to: Side = state.from === "left" ? "right" : "left";
   const plan = state.plan;
-  const total = plan ? plan.create.length + plan.overwrite.length + (state.deleteExtra ? plan.delete.length : 0) : 0;
+  const total = plan
+    ? plan.create.length + plan.overwrite.length + (state.deleteExtra ? plan.delete.length : 0)
+    : 0;
   const group = (title: string, items: string[], tone = "") =>
     items.length > 0 && (
       <details open={items.length <= 30}>
@@ -796,12 +908,19 @@ function SyncDialog({
           {items.slice(0, 500).map((p) => (
             <li key={p}>{p}</li>
           ))}
-          {items.length > 500 && <li className="muted">{t("… {n} more", { n: items.length - 500 })}</li>}
+          {items.length > 500 && (
+            <li className="muted">{t("… {n} more", { n: items.length - 500 })}</li>
+          )}
         </ul>
       </details>
     );
   return (
-    <dialog className="filters-dialog sync-dialog" ref={dialog} onCancel={onCancel} aria-labelledby="sync-title">
+    <dialog
+      className="filters-dialog sync-dialog"
+      ref={dialog}
+      onCancel={onCancel}
+      aria-labelledby="sync-title"
+    >
       <div className="filter-heading">
         <h2 id="sync-title">
           {t("Sync {from} → {to}", { from: sideName[state.from], to: sideName[to] })}
@@ -812,7 +931,10 @@ function SyncDialog({
       </div>
       <div className="filters-body">
         <p className="small muted">
-          {t("Makes {to} match {from} for the entries in this scan. Excluded names are skipped. Nothing is written until you press Sync.", { to: paths[to], from: paths[state.from] })}
+          {t(
+            "Makes {to} match {from} for the entries in this scan. Excluded names are skipped. Nothing is written until you press Sync.",
+            { to: paths[to], from: paths[state.from] },
+          )}
         </p>
         {!plan ? (
           <p>{t("Planning…")}</p>
@@ -821,7 +943,11 @@ function SyncDialog({
             {group(t("Copy new"), plan.create)}
             {group(t("Overwrite changed"), plan.overwrite)}
             <label className="check">
-              <input type="checkbox" checked={state.deleteExtra} onChange={(e) => onToggleDelete(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={state.deleteExtra}
+                onChange={(e) => onToggleDelete(e.target.checked)}
+              />
               {t("Move entries that exist only in {side} to the Trash", { side: sideName[to] })}
             </label>
             {state.deleteExtra && group(t("Delete"), plan.delete, "danger")}

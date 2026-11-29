@@ -31,19 +31,29 @@ export function t(key: string, vars?: Record<string, string | number>): string {
   });
 }
 /** Picks the English singular or plural key; Thai has one form. */
-export const plural = (n: number, one: string, many: string, vars: Record<string, string | number> = {}) =>
-  t(n === 1 ? one : many, { n, ...vars });
+export const plural = (
+  n: number,
+  one: string,
+  many: string,
+  vars: Record<string, string | number> = {},
+) => t(n === 1 ? one : many, { n, ...vars });
 
 /** Known backend messages, translated by prefix so details (paths, OS errors) are kept. */
 const errorPrefixes: [RegExp, string][] = [
   [/^Binary file detected.*/, "Binary file detected. Text comparison is unavailable."],
-  [/^Choose two folders or two files of the same kind\.?/, "Choose two folders or two files of the same kind."],
+  [
+    /^Choose two folders or two files of the same kind\.?/,
+    "Choose two folders or two files of the same kind.",
+  ],
   [/^Choose a regular file/, "Choose a regular file"],
   [/^Comparison (replaced|has been replaced)/, "The comparison was replaced by a newer one."],
   [/^Comparison cancelled\.?/, "Comparison cancelled."],
   [/^Only valid UTF-8 text can be edited/, "Only valid UTF-8 text can be edited"],
   [/^Editing is limited to files up to (\d+) MiB/, "Editing is limited to files up to {1} MiB"],
-  [/^File changed while opening\. Retry the comparison\./, "File changed while opening. Retry the comparison."],
+  [
+    /^File changed while opening\. Retry the comparison\./,
+    "File changed while opening. Retry the comparison.",
+  ],
   [/^(.*) is not inside a Git repository/, "{1} is not inside a Git repository"],
   [/^Unknown revision (.*)/, "Unknown revision {1}"],
   [/^Invalid search pattern: (.*)/, "Invalid search pattern: {1}"],
@@ -64,5 +74,10 @@ export function tError(message: unknown): string {
 export function tDetail(detail: string): string {
   const m = detail.match(/^Equal when ignoring (.*)$/);
   if (!m) return tError(detail);
-  return t("Equal when ignoring {what}", { what: m[1].split(", ").map((part) => t(part)).join(", ") });
+  return t("Equal when ignoring {what}", {
+    what: m[1]
+      .split(", ")
+      .map((part) => t(part))
+      .join(", "),
+  });
 }

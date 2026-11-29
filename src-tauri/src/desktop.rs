@@ -106,11 +106,17 @@ impl Launch {
             };
             Some(path.to_string_lossy().into_owned())
         };
-        let paths: Vec<_> = positional.into_iter().take(3).filter_map(absolute).collect();
+        let paths: Vec<_> = positional
+            .into_iter()
+            .take(3)
+            .filter_map(absolute)
+            .collect();
         Self {
             pick_second: context && paths.len() == 1,
             paths: Mutex::new(paths),
-            output: output.and_then(|o| std::path::absolute(o).ok()).map(|p| p.to_string_lossy().into_owned()),
+            output: output
+                .and_then(|o| std::path::absolute(o).ok())
+                .map(|p| p.to_string_lossy().into_owned()),
             listener: Mutex::new(None),
         }
     }
@@ -154,7 +160,13 @@ fn is_thai(lang: Option<&str>) -> bool {
     lang.map_or_else(|| system_locale_name().starts_with("th"), |l| l == "th")
 }
 
-fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first: Option<PathBuf>, thai: bool) {
+fn choose(
+    app: &AppHandle,
+    parent: &gtk::ApplicationWindow,
+    folders: bool,
+    first: Option<PathBuf>,
+    thai: bool,
+) {
     let title = match (first.is_some(), folders, thai) {
         (true, true, true) => "เลือกโฟลเดอร์อีกโฟลเดอร์",
         (true, false, true) => "เลือกไฟล์อีกไฟล์",
@@ -166,7 +178,7 @@ fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first
         (false, false, false) => "Select one or two files",
     };
     let dialog = FileChooserDialog::with_buttons(
-        Some(&title),
+        Some(title),
         Some(parent),
         if folders {
             FileChooserAction::SelectFolder
@@ -189,7 +201,11 @@ fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first
             let mut paths: Vec<_> = first.iter().cloned().collect();
             paths.extend(dialog.filenames());
             if paths.len() > 2 {
-                dialog.set_title(if thai { "เลือกได้ไม่เกินสองรายการ" } else { "Select at most two items" });
+                dialog.set_title(if thai {
+                    "เลือกได้ไม่เกินสองรายการ"
+                } else {
+                    "Select at most two items"
+                });
                 return;
             }
             let selected: Vec<String> = paths
@@ -244,7 +260,10 @@ pub fn choose_paths(app: AppHandle, folders: bool, lang: Option<String>) -> Resu
 #[tauri::command]
 pub fn open_external(path: String, reveal: bool) -> Result<(), String> {
     let target = if reveal {
-        Path::new(&path).parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from(&path))
+        Path::new(&path)
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from(&path))
     } else {
         PathBuf::from(&path)
     };
@@ -266,11 +285,15 @@ fn serve(listener: UnixListener, app: AppHandle) {
         if stream.read_to_end(&mut data).is_err() {
             continue;
         }
-        let Some((pick_second, paths)) = decode(&data) else { continue };
+        let Some((pick_second, paths)) = decode(&data) else {
+            continue;
+        };
         let _ = stream.write_all(b"k");
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
-            let Some(window) = handle.get_webview_window("main") else { return };
+            let Some(window) = handle.get_webview_window("main") else {
+                return;
+            };
             let _ = window.unminimize();
             let _ = window.show();
             let _ = window.set_focus();
@@ -279,7 +302,13 @@ fn serve(listener: UnixListener, app: AppHandle) {
                 if pick_second {
                     if let Some(first) = paths.first() {
                         let first = PathBuf::from(first);
-                        choose(&handle, &gtk_window, first.is_dir(), Some(first), is_thai(None));
+                        choose(
+                            &handle,
+                            &gtk_window,
+                            first.is_dir(),
+                            Some(first),
+                            is_thai(None),
+                        );
                         return;
                     }
                 }

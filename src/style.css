@@ -103,14 +103,6 @@ button svg {
   stroke-width: 1.7;
   flex: none;
 }
-.appbar {
-  min-height: 57px;
-  padding: 0 26px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.brand,
-.top-actions,
 .file-label,
 .actions,
 .mode,
@@ -124,40 +116,6 @@ footer,
 .filter-note {
   display: flex;
   align-items: center;
-}
-.brand {
-  gap: 10px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -1.2px;
-}
-.brandmark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 31px;
-  height: 31px;
-  background: var(--accent);
-  border-radius: 8px;
-  transform: rotate(-2deg);
-}
-.brandmark i {
-  height: 13px;
-  width: 3px;
-  background: var(--surface);
-  border-radius: 2px;
-  transform: translateY(-2px);
-}
-.brandmark i:nth-child(even) {
-  transform: translateY(2px);
-}
-.top-actions {
-  gap: 8px;
-}
-.divider {
-  height: 16px;
-  border-left: 1px solid var(--border);
 }
 .square {
   width: 32px;
@@ -510,9 +468,6 @@ footer {
 .push {
   margin-left: auto;
 }
-.pop-anchor {
-  position: relative;
-}
 .popover {
   position: absolute;
   top: calc(100% + 5px);
@@ -692,15 +647,6 @@ footer {
   background: var(--bar);
   color: var(--muted);
 }
-.entry-name {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  word-break: break-all;
-}
-.entry-name svg {
-  flex: none;
-}
 .entry-status {
   white-space: nowrap;
 }
@@ -811,11 +757,6 @@ footer {
 }
 .tree-row.rightOnly .tree-name {
   color: var(--green);
-}
-.entry-detail {
-  display: block;
-  font-size: 10px;
-  color: var(--muted);
 }
 .paired-tree .entry-status {
   white-space: normal;
@@ -1111,35 +1052,16 @@ footer {
 .merge-inner-delete {
   background: var(--merge-insert-strong);
 }
-.merge-mark {
-  margin-left: 2px;
-}
-.merge-mark-change {
-  border-left: 3px solid var(--merge-change-edge);
-}
-.merge-mark-insert,
-.merge-mark-delete {
-  border-left: 3px solid var(--merge-insert-edge);
-}
 .merge-gap-before {
   box-shadow: inset 0 1px 0 var(--merge-insert-edge);
 }
 .merge-gap-after {
   box-shadow: inset 0 -1px 0 var(--merge-insert-edge);
 }
-.merge-note {
-  margin-left: 8px;
-  color: var(--red);
-}
 .merge-loading {
   position: absolute;
   inset: 0;
   background: var(--surface);
-}
-@media (max-width: 900px) {
-  .merge-hint {
-    display: none;
-  }
 }
 
 /* Compact chrome while a comparison is open, so the editors get the space. */
@@ -1274,21 +1196,6 @@ main.compact .actions {
 .tree-row.selected td {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-.folder-actions {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.folder-actions button {
-  border: 1px solid var(--border);
-}
-.folder-actions .danger {
-  color: var(--red);
-}
-.app-tools .top-actions {
-  align-self: center;
-  flex: none;
-  padding: 4px 0;
-}
 
 /* Virtualised folder rows: every row has the same height. */
 .folder-list .paired-tree tbody tr.tree-row {
@@ -1309,7 +1216,12 @@ main.compact .actions {
   border: 0;
 }
 .tree-row.pending td {
-  background: repeating-linear-gradient(90deg, transparent 0 40%, var(--hover) 40% 60%, transparent 60%);
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 40%,
+    var(--hover) 40% 60%,
+    transparent 60%
+  );
   opacity: 0.4;
 }
 .folder-error {
@@ -1484,8 +1396,12 @@ main.compact .actions {
   animation: seam-sweep 1.1s linear infinite;
 }
 @keyframes seam-sweep {
-  from { background-position: -40% 0; }
-  to { background-position: 140% 0; }
+  from {
+    background-position: -40% 0;
+  }
+  to {
+    background-position: 140% 0;
+  }
 }
 
 /* Preview of images, media and binary files */
@@ -1577,10 +1493,16 @@ main.compact .actions {
 }
 .checker {
   background-color: #fff;
-  background-image: linear-gradient(45deg, #ddd 25%, transparent 25%), linear-gradient(-45deg, #ddd 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #ddd 75%), linear-gradient(-45deg, transparent 75%, #ddd 75%);
+  background-image: linear-gradient(45deg, #ddd 25%, transparent 25%),
+    linear-gradient(-45deg, #ddd 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ddd 75%),
+    linear-gradient(-45deg, transparent 75%, #ddd 75%);
   background-size: 16px 16px;
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
   box-shadow: 0 0 0 1px var(--border);
 }
 .preview-diff {

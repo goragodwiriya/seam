@@ -1,18 +1,6 @@
 import { t } from "./i18n";
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  ChevronsUpDown,
-  Map as MapIcon,
-} from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, ChevronsUpDown, Map as MapIcon } from "lucide-react";
 import { api, type Side, type Summary } from "./protocol";
 import type { Frame } from "./Editor";
 
@@ -41,12 +29,7 @@ export default function Workspace({
   const anchor = useRef(0);
   const selected = useRef<number>();
   const load = useCallback(
-    async (
-      target: number,
-      navigate: boolean,
-      start: number,
-      byteOffset = 0,
-    ) => {
+    async (target: number, navigate: boolean, start: number, byteOffset = 0) => {
       start = Math.max(0, Math.min(start, summary.rows - SIZE));
       if (!navigate && pending.current === start) return;
       const sequence = ++latest.current;
@@ -59,9 +42,7 @@ export default function Workspace({
           byteOffset,
         });
         if (sequence !== latest.current) return;
-        const at = navigate
-          ? target
-          : Math.min(page.end - 1, Math.max(page.start, anchor.current));
+        const at = navigate ? target : Math.min(page.end - 1, Math.max(page.start, anchor.current));
         anchor.current = Math.max(0, at);
         setFrame({ page, anchor: anchor.current, navigate, sequence });
         setRow(anchor.current);
@@ -114,10 +95,7 @@ export default function Workspace({
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (!active) return;
-      if (
-        e.key === "F7" ||
-        (e.altKey && ["ArrowDown", "ArrowUp"].includes(e.key))
-      ) {
+      if (e.key === "F7" || (e.altKey && ["ArrowDown", "ArrowUp"].includes(e.key))) {
         e.preventDefault();
         void jump(e.key === "F7" ? !e.shiftKey : e.key === "ArrowDown");
       }
@@ -181,9 +159,7 @@ export default function Workspace({
               <button onClick={() => go(row)}>{t("Retry")}</button>
             </div>
           ) : frame ? (
-            <Suspense
-              fallback={<div className="center-message">{t("Opening editor…")}</div>}
-            >
+            <Suspense fallback={<div className="center-message">{t("Opening editor…")}</div>}>
               <Editor
                 frame={frame}
                 summary={summary}
