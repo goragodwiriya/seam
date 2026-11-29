@@ -1,3 +1,4 @@
+import { plural, t, tError } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { message } from "@tauri-apps/plugin-dialog";
 import { ChevronDown, ChevronUp, Save } from "lucide-react";
@@ -267,7 +268,7 @@ export default function Merge3(props: {
       saved.current = version;
       setDirty(model.getAlternativeVersionId() !== version);
     } catch (e) {
-      await message(String(e), { title: "Unable to save", kind: "error" }).catch(() => {});
+      await message(tError(e), { title: t("Unable to save"), kind: "error" }).catch(() => {});
     }
   };
   const saveRef = useRef(save);
@@ -342,10 +343,10 @@ export default function Merge3(props: {
                 pane === "middle" ? line : mapLine(blocks.current[pane as "left" | "right"], "right", line);
               for (const other of panes) {
                 if (other === pane) continue;
-                const t = editors.current[other];
-                if (!t) continue;
+                const tgt = editors.current[other];
+                if (!tgt) continue;
                 const l = other === "middle" ? mid : mapLine(blocks.current[other as "left" | "right"], "left", mid);
-                t.setScrollPosition({ scrollTop: (l - 1) * lh - anchor, scrollLeft: e.scrollLeft }, monaco.editor.ScrollType.Immediate);
+                tgt.setScrollPosition({ scrollTop: (l - 1) * lh - anchor, scrollLeft: e.scrollLeft }, monaco.editor.ScrollType.Immediate);
               }
               cancelAnimationFrame(release);
               release = requestAnimationFrame(() => (syncing = null));
@@ -449,7 +450,7 @@ export default function Merge3(props: {
   if (error)
     return (
       <div className="center-message" role="alert">
-        Three-way merge unavailable: {error}
+        {t("Three-way merge unavailable: {error}", { error: tError(error) })}
       </div>
     );
   const name = (p: string) => p;
@@ -458,33 +459,34 @@ export default function Merge3(props: {
       <div className="merge3-heads">
         <div className="merge-head">
           <span className="merge-path" title={props.paths.left}>
-            <bdi>Local · {name(props.paths.left)}</bdi>
+            <bdi>{t("Local")} · {name(props.paths.left)}</bdi>
           </span>
         </div>
         <span />
         <div className="merge-head">
-          <span className={"merge-path" + (dirty ? " dirty" : "")} title={"Saves to " + target}>
+          <span className={"merge-path" + (dirty ? " dirty" : "")} title={t("Saves to {path}", { path: target })}>
             <bdi>
-              {dirty ? "● " : ""}Result · {name(target)}
+              {dirty ? "● " : ""}
+              {t("Result")} · {name(target)}
             </bdi>
           </span>
           <span className={"merge-conflicts" + (counts.conflicts ? " open" : "")}>
-            {counts.conflicts ? counts.conflicts + " conflicts" : "no conflicts"}
+            {counts.conflicts ? plural(counts.conflicts, "{n} conflict", "{n} conflicts") : t("no conflicts")}
           </span>
-          <button className="square" title="Previous change" onClick={() => go(false)}>
+          <button className="square" title={t("Previous change")} onClick={() => go(false)}>
             <ChevronUp size={15} />
           </button>
-          <button className="square" title="Next change" onClick={() => go(true)}>
+          <button className="square" title={t("Next change")} onClick={() => go(true)}>
             <ChevronDown size={15} />
           </button>
-          <button className="square" disabled={!dirty} title="Save result (Ctrl+S)" onClick={() => void save()}>
+          <button className="square" disabled={!dirty} title={t("Save result (Ctrl+S)")} onClick={() => void save()}>
             <Save size={15} />
           </button>
         </div>
         <span />
         <div className="merge-head">
           <span className="merge-path" title={props.paths.right}>
-            <bdi>Remote · {name(props.paths.right)}</bdi>
+            <bdi>{t("Remote")} · {name(props.paths.right)}</bdi>
           </span>
         </div>
       </div>
@@ -505,10 +507,10 @@ export default function Merge3(props: {
                   style={{ top: b.y }}
                   title={
                     mode === "delete"
-                      ? "Remove this block from the result (Ctrl)"
+                      ? t("Remove this block from the result (Ctrl)")
                       : mode === "insert"
-                        ? "Add this block below the result's block (Shift)"
-                        : "Use this block in the result"
+                        ? t("Add this block below the result's block (Shift)")
+                        : t("Use this block in the result")
                   }
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => act(side, b.index, e.ctrlKey ? "delete" : e.shiftKey ? "insert" : mode)}
@@ -532,7 +534,7 @@ export default function Merge3(props: {
         <div className="merge-pane" ref={hosts.middle} style={{ order: 3 }} />
         <div className="merge-pane" ref={hosts.right} style={{ order: 5 }} />
       </div>
-      {!ready && <div className="center-message merge-loading">Reading files…</div>}
+      {!ready && <div className="center-message merge-loading">{t("Reading files…")}</div>}
     </div>
   );
 }

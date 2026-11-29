@@ -1,3 +1,4 @@
+import { lang, t, tDetail, tError } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import {
@@ -61,10 +62,14 @@ interface Cache {
   chunks: Map<number, FolderEntry[]>;
 }
 
-const dates = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "short",
-  timeStyle: "short",
-});
+const formats = new Map<string, Intl.DateTimeFormat>();
+/** Short date and time in the interface language (Thai uses the Buddhist era). */
+function formatDate(ms: number) {
+  const tag = lang() === "th" ? "th-TH" : "en-GB";
+  let f = formats.get(tag);
+  if (!f) formats.set(tag, (f = new Intl.DateTimeFormat(tag, { dateStyle: "short", timeStyle: "short" })));
+  return f.format(ms);
+}
 function size(n: number | null) {
   if (n === null) return "—";
   const scale = n < 1024 ? 0 : n < 1024 ** 2 ? 1 : n < 1024 ** 3 ? 2 : 3;
@@ -120,7 +125,7 @@ function SideCells({
             <button
               className="tree-toggle"
               aria-label={
-                (closed ? "Expand " : "Collapse ") + entry.path + " on " + side
+                t(closed ? "Expand {path}" : "Collapse {path}", { path: entry.path })
               }
               aria-expanded={!closed}
               onClick={toggle}
@@ -134,9 +139,7 @@ function SideCells({
             <button
               className="tree-name file-link"
               title={
-                (entry.left && entry.right
-                  ? "Open file diff · "
-                  : "Open against an empty file · ") + entry.path
+                (entry.left && entry.right ? t("Open file diff") : t("Open against an empty file")) + " · " + entry.path
               }
               onClick={open}
             >
@@ -151,7 +154,7 @@ function SideCells({
       </td>
       <td
         className="tree-size"
-        title={item.size === null ? undefined : item.size + " bytes"}
+        title={item.size === null ? undefined : t("{n} bytes", { n: item.size })}
       >
         {size(item.size)}
       </td>
@@ -163,7 +166,7 @@ function SideCells({
             : new Date(item.modifiedMs).toLocaleString()
         }
       >
-        {item.modifiedMs === null ? "—" : dates.format(item.modifiedMs)}
+        {item.modifiedMs === null ? "—" : formatDate(item.modifiedMs)}
       </td>
     </>
   );
@@ -329,7 +332,7 @@ export default function Folders({
   }
   const count = (side: Side) => [...selected.values()].filter((p) => p[side]).length;
   const describe = (items: string[]) =>
-    items.length === 1 ? "“" + items[0] + "”" : items.length.toLocaleString() + " items";
+    items.length === 1 ? "“" + items[0] + "”" : t("{n} items", { n: items.length });
   const failures = (r: Report) =>
     r.failed
       .slice(0, 8)
@@ -341,17 +344,19 @@ export default function Folders({
     const items = [...selected].filter(([, p]) => p[from]).map(([path]) => path);
     if (!items.length) return;
     const ok = await ask(
-      "Copy " + describe(items) + " from " + sideName[from] + " to " + sideName[to] +
-        "?\n\nExisting files in " + sideName[to] + " are overwritten and folders are merged. Excluded names are skipped.",
-      { title: "Copy to " + sideName[to], kind: "warning", okLabel: "Copy", cancelLabel: "Cancel" },
+      t(
+        "Copy {items} from {from} to {to}?\n\nExisting files in {to} are overwritten and folders are merged. Excluded names are skipped.",
+        { items: describe(items), from: sideName[from], to: sideName[to] },
+      ),
+      { title: t("Copy to {side}", { side: sideName[to] }), kind: "warning", okLabel: t("Copy"), cancelLabel: t("Cancel") },
     ).catch(() => false);
     if (!ok) return;
-    setWorking("Copying…");
+    setWorking(t("Copying…"));
     try {
       const report = await api.copyEntries(paths[from], paths[to], items, exclusions);
       if (report.failed.length)
-        await message(report.failed.length + " item(s) could not be copied:\n" + failures(report), {
-          title: "Copy incomplete",
+        await message(t("{n} item(s) could not be copied:", { n: report.failed.length }) + "\n" + failures(report), {
+          title: t("Copy incomplete"),
           kind: "error",
         }).catch(() => {});
     } catch (e) {
@@ -362,27 +367,27 @@ export default function Folders({
   async function remove(side: Side) {
     const items = [...selected].filter(([, p]) => p[side]).map(([path]) => path);
     if (!items.length) return;
-    const ok = await ask("Move " + describe(items) + " in " + sideName[side] + " to the Trash?", {
-      title: "Delete from " + sideName[side],
+    const ok = await ask(t("Move {items} in {side} to the Trash?", { items: describe(items), side: sideName[side] }), {
+      title: t("Delete from {side}", { side: sideName[side] }),
       kind: "warning",
-      okLabel: "Move to Trash",
-      cancelLabel: "Cancel",
+      okLabel: t("Move to Trash"),
+      cancelLabel: t("Cancel"),
     }).catch(() => false);
     if (!ok) return;
-    setWorking("Deleting…");
+    setWorking(t("Deleting…"));
     try {
       let report = await api.deleteEntries(paths[side], items, false);
       if (report.failed.length) {
         const permanent = await ask(
           report.failed.length + " item(s) could not be moved to the Trash:\n" + failures(report) +
             "\n\nDelete them permanently? This cannot be undone.",
-          { title: "Trash unavailable", kind: "warning", okLabel: "Delete permanently", cancelLabel: "Keep them" },
+          { title: t("Trash unavailable"), kind: "warning", okLabel: t("Delete permanently"), cancelLabel: t("Keep them") },
         ).catch(() => false);
         if (permanent) {
           report = await api.deleteEntries(paths[side], report.failed.map(([p]) => p), true);
           if (report.failed.length)
-            await message(report.failed.length + " item(s) could not be deleted:\n" + failures(report), {
-              title: "Delete incomplete",
+            await message(t("{n} item(s) could not be deleted:", { n: report.failed.length }) + "\n" + failures(report), {
+              title: t("Delete incomplete"),
               kind: "error",
             }).catch(() => {});
         }
@@ -436,7 +441,7 @@ export default function Folders({
     const { from, plan, deleteExtra } = sync;
     const to: Side = from === "left" ? "right" : "left";
     setSync(undefined);
-    setWorking("Syncing…");
+    setWorking(t("Syncing…"));
     const failed: [string, string][] = [];
     try {
       const copies = [...plan.create, ...plan.overwrite];
@@ -447,15 +452,15 @@ export default function Folders({
           const permanent = await ask(
             report.failed.length + " item(s) could not be moved to the Trash:\n" + failures(report) +
               "\n\nDelete them permanently? This cannot be undone.",
-            { title: "Trash unavailable", kind: "warning", okLabel: "Delete permanently", cancelLabel: "Keep them" },
+            { title: t("Trash unavailable"), kind: "warning", okLabel: t("Delete permanently"), cancelLabel: t("Keep them") },
           ).catch(() => false);
           if (permanent) report = await api.deleteEntries(paths[to], report.failed.map(([p]) => p), true);
           failed.push(...report.failed);
         }
       }
       if (failed.length)
-        await message(failed.length + " item(s) failed:\n" + failures({ done: 0, failed }), {
-          title: "Sync incomplete",
+        await message(t("{n} item(s) failed:", { n: failed.length }) + "\n" + failures({ done: 0, failed }), {
+          title: t("Sync incomplete"),
           kind: "error",
         }).catch(() => {});
     } catch (e) {
@@ -483,47 +488,46 @@ export default function Folders({
     onStatus(
       selected.size,
       (working ? working + " · " : "") +
-        summary.differences.toLocaleString() +
-        " differing · " +
-        total.toLocaleString() +
-        (nameQuery || foundOnly ? " matching" : " rows") +
-        (summary.excluded ? " · " + summary.excluded.toLocaleString() + " excluded" : "") +
-        (selected.size ? " · " + selected.size.toLocaleString() + " selected" : ""),
+        t("{n} differing", { n: summary.differences }) +
+        " · " +
+        t(nameQuery || foundOnly ? "{n} matching" : "{n} rows", { n: total }) +
+        (summary.excluded ? " · " + t("{n} excluded", { n: summary.excluded }) : "") +
+        (selected.size ? " · " + t("{n} selected", { n: selected.size }) : ""),
     );
   }, [selected, working, total, query, summary]);
   /** Right-click acts on the selection when the row is part of it, otherwise on that row. */
   function contextItems(entry: FolderEntry): MenuItem[] {
     const join = (side: Side) => paths[side].replace(/\/$/, "") + "/" + entry.path;
     const inSelection = selected.has(entry.path) && selected.size > 1;
-    const subject = inSelection ? selected.size.toLocaleString() + " selected items" : "this item";
+    const subject = inSelection ? t("{n} selected items", { n: selected.size }) : t("this item");
     const external = (side: Side, reveal: boolean) => () =>
       void api.openExternal(join(side), reveal).catch((e) => setError(String(e)));
     return [
-      { label: "Open comparison", disabled: !entry.canOpen, run: () => open(entry.path) },
+      { label: t("Open comparison"), disabled: !entry.canOpen, run: () => open(entry.path) },
       {
-        label: "Open with default app",
+        label: t("Open with default app"),
         items: (["left", "right"] as const)
           .filter((side) => entry[side])
           .map((side) => ({ label: sideName[side], run: external(side, false) })),
       },
       {
-        label: "Show in file manager",
+        label: t("Show in file manager"),
         items: (["left", "right"] as const)
           .filter((side) => entry[side])
           .map((side) => ({ label: sideName[side], run: external(side, true) })),
       },
       {
-        label: "Compare with Git revision…",
+        label: t("Compare with Git revision…"),
         items: (["left", "right"] as const)
           .filter((side) => entry[side])
           .map((side) => ({ label: sideName[side], run: () => onGit(join(side)) })),
       },
       "-",
-      { label: "Copy " + subject + " to Modified", disabled: !!working || (!inSelection && !entry.left), run: () => void copy("left") },
-      { label: "Copy " + subject + " to Original", disabled: !!working || (!inSelection && !entry.right), run: () => void copy("right") },
+      { label: t("Copy {what} to {side}", { what: subject, side: sideName.right }), disabled: !!working || (!inSelection && !entry.left), run: () => void copy("left") },
+      { label: t("Copy {what} to {side}", { what: subject, side: sideName.left }), disabled: !!working || (!inSelection && !entry.right), run: () => void copy("right") },
       "-",
-      { label: "Delete " + subject + " in Original…", danger: true, disabled: !!working || (!inSelection && !entry.left), run: () => void remove("left") },
-      { label: "Delete " + subject + " in Modified…", danger: true, disabled: !!working || (!inSelection && !entry.right), run: () => void remove("right") },
+      { label: t("Delete {what} in {side}…", { what: subject, side: sideName.left }), danger: true, disabled: !!working || (!inSelection && !entry.left), run: () => void remove("left") },
+      { label: t("Delete {what} in {side}…", { what: subject, side: sideName.right }), danger: true, disabled: !!working || (!inSelection && !entry.right), run: () => void remove("right") },
     ];
   }
 
@@ -567,16 +571,16 @@ export default function Folders({
         <td className="pick-cell">
           <input
             type="checkbox"
-            aria-label={"Select " + entry.path}
+            aria-label={t("Select {path}", { path: entry.path })}
             checked={isSelected}
             onChange={() => {}}
             onClick={(e) => void pick(index, e, true)}
           />
         </td>
         <SideCells {...props} side="left" />
-        <td className="tree-divider" title={entry.detail ?? statusNames[entry.status]}>
+        <td className="tree-divider" title={entry.detail ? tDetail(entry.detail) : statusNames[entry.status]}>
           <span className={"entry-status " + entry.status + (entry.status === "same" && entry.detail ? " equivalent" : "")}>
-            {entry.status === "same" && entry.detail ? "Equivalent" : statusNames[entry.status]}
+            {entry.status === "same" && entry.detail ? t("Equivalent") : statusNames[entry.status]}
           </span>
         </td>
         <SideCells {...props} side="right" />
@@ -587,19 +591,19 @@ export default function Folders({
     <section className="folder-results">
       {filterOpen && (
         <div className="folder-filter">
-          <div className="mode small" role="group" aria-label="Search in">
+          <div className="mode small" role="group" aria-label={t("Search in")}>
             <button aria-pressed={searchMode === "names"} onClick={() => setSearchMode("names")}>
-              Names
+              {t("Names")}
             </button>
             <button aria-pressed={searchMode === "contents"} onClick={() => setSearchMode("contents")}>
-              Contents
+              {t("Contents")}
             </button>
           </div>
           <Search size={14} />
           {searchMode === "names" ? (
             <input
               ref={filterInput}
-              placeholder="Filter by name or path…"
+              placeholder={t("Filter by name or path…")}
               value={query}
               spellCheck={false}
               onChange={(e) => setQuery(e.target.value)}
@@ -608,7 +612,7 @@ export default function Folders({
           ) : (
             <input
               ref={filterInput}
-              placeholder="Text in files on either side… (Enter)"
+              placeholder={t("Text in files on either side… (Enter)")}
               value={needle}
               spellCheck={false}
               onChange={(e) => setNeedle(e.target.value)}
@@ -626,7 +630,7 @@ export default function Folders({
                   checked={searchOpts.caseSensitive}
                   onChange={(e) => setSearchOpts({ ...searchOpts, caseSensitive: e.target.checked })}
                 />
-                Match case
+                {t("Match case")}
               </label>
               <label className="check small">
                 <input
@@ -634,29 +638,29 @@ export default function Folders({
                   checked={searchOpts.regex}
                   onChange={(e) => setSearchOpts({ ...searchOpts, regex: e.target.checked })}
                 />
-                Regex
+                {t("Regex")}
               </label>
               <button className="outline" disabled={!needle || searching} onClick={() => void runSearch()}>
-                Search
+                {t("Search")}
               </button>
             </>
           )}
           <span className="small muted">
             {searching
-              ? "Searching…"
+              ? t("Searching…")
               : searchMode === "contents" && found
-                ? found.count.toLocaleString() + " files contain “" + found.needle + "”"
+                ? t("{n} files contain “{text}”", { n: found.count, text: found.needle })
                 : searchMode === "names" && query.trim()
-                  ? total.toLocaleString() + " matching rows"
+                  ? t("{n} matching rows", { n: total })
                   : ""}
           </span>
-          <button className="square" title="Close (Esc)" aria-label="Close filter" onClick={closeFilter}>
+          <button className="square" title={t("Close (Esc)")} aria-label={t("Close filter")} onClick={closeFilter}>
             <X size={14} />
           </button>
         </div>
       )}
-      {refreshing && <div className="folder-progress" aria-label="Rescanning" />}
-      {error && <p role="alert" className="folder-error">{error}</p>}
+      {refreshing && <div className="folder-progress" aria-label={t("Rescanning")} />}
+      {error && <p role="alert" className="folder-error">{tError(error)}</p>}
       <div
         className="folder-list"
         ref={list}
@@ -674,7 +678,7 @@ export default function Folders({
           }
         }}
       >
-        <table className="paired-tree" aria-label="Side-by-side folder comparison" aria-rowcount={total}>
+        <table className="paired-tree" aria-label={t("Side-by-side folder comparison")} aria-rowcount={total}>
           <colgroup>
             <col className="pick-col" />
             <col className="name-col" />
@@ -690,26 +694,26 @@ export default function Folders({
               <th className="pick-cell" rowSpan={2}>
                 <input
                   type="checkbox"
-                  aria-label="Select all rows"
+                  aria-label={t("Select all rows")}
                   checked={total > 0 && selected.size >= total}
                   onChange={(e) => void selectAll(e.target.checked)}
                 />
               </th>
               <th colSpan={3} scope="colgroup" title={paths.left}>
-                Original · {paths.left.split("/").filter(Boolean).pop() || "/"}
+                {sideName.left} · {paths.left.split("/").filter(Boolean).pop() || "/"}
               </th>
               <th className="tree-divider" rowSpan={2}>
-                Status
+                {t("Status")}
               </th>
               <th colSpan={3} scope="colgroup" title={paths.right}>
-                Modified · {paths.right.split("/").filter(Boolean).pop() || "/"}
+                {sideName.right} · {paths.right.split("/").filter(Boolean).pop() || "/"}
               </th>
             </tr>
             <tr>
               {["Original", "Modified"].flatMap((side) =>
                 ["Name", "Size", "Last modified"].map((label) => (
                   <th key={side + label} scope="col">
-                    {label}
+                    {t(label)}
                   </th>
                 )),
               )}
@@ -734,11 +738,11 @@ export default function Folders({
             <h2>
               {!summary.total
                 ? summary.excluded
-                  ? "All entries excluded"
-                  : "Both folders are empty"
+                  ? t("All entries excluded")
+                  : t("Both folders are empty")
                 : summary.differences === 0 && !statuses.includes("same")
-                  ? "Folders match"
-                  : "No entries match the selected statuses"}
+                  ? t("Folders match")
+                  : t("No entries match the selected statuses")}
             </h2>
           </div>
         )}
@@ -792,7 +796,7 @@ function SyncDialog({
           {items.slice(0, 500).map((p) => (
             <li key={p}>{p}</li>
           ))}
-          {items.length > 500 && <li className="muted">… {(items.length - 500).toLocaleString()} more</li>}
+          {items.length > 500 && <li className="muted">{t("… {n} more", { n: items.length - 500 })}</li>}
         </ul>
       </details>
     );
@@ -800,37 +804,36 @@ function SyncDialog({
     <dialog className="filters-dialog sync-dialog" ref={dialog} onCancel={onCancel} aria-labelledby="sync-title">
       <div className="filter-heading">
         <h2 id="sync-title">
-          Sync {sideName[state.from]} → {sideName[to]}
+          {t("Sync {from} → {to}", { from: sideName[state.from], to: sideName[to] })}
         </h2>
-        <button aria-label="Close" onClick={onCancel}>
+        <button aria-label={t("Close")} onClick={onCancel}>
           <X size={17} />
         </button>
       </div>
       <div className="filters-body">
         <p className="small muted">
-          Makes <b>{paths[to]}</b> match <b>{paths[state.from]}</b> for the entries in this scan. Excluded names are
-          skipped. Nothing is written until you press Sync.
+          {t("Makes {to} match {from} for the entries in this scan. Excluded names are skipped. Nothing is written until you press Sync.", { to: paths[to], from: paths[state.from] })}
         </p>
         {!plan ? (
-          <p>Planning…</p>
+          <p>{t("Planning…")}</p>
         ) : (
           <>
-            {group("Copy new", plan.create)}
-            {group("Overwrite changed", plan.overwrite)}
+            {group(t("Copy new"), plan.create)}
+            {group(t("Overwrite changed"), plan.overwrite)}
             <label className="check">
               <input type="checkbox" checked={state.deleteExtra} onChange={(e) => onToggleDelete(e.target.checked)} />
-              Move entries that exist only in {sideName[to]} to the Trash
+              {t("Move entries that exist only in {side} to the Trash", { side: sideName[to] })}
             </label>
-            {state.deleteExtra && group("Delete", plan.delete, "danger")}
-            {group("Skipped (unreadable)", plan.unreadable, "muted")}
-            {!total && <p>{sideName[to]} already matches.</p>}
+            {state.deleteExtra && group(t("Delete"), plan.delete, "danger")}
+            {group(t("Skipped (unreadable)"), plan.unreadable, "muted")}
+            {!total && <p>{t("{side} already matches.", { side: sideName[to] })}</p>}
           </>
         )}
       </div>
       <div className="filter-footer">
-        <button onClick={onCancel}>Cancel</button>
+        <button onClick={onCancel}>{t("Cancel")}</button>
         <button className="filled" disabled={!plan || !total} onClick={onRun}>
-          Sync {total ? total.toLocaleString() + " items" : ""}
+          {total ? t("Sync {n} items", { n: total }) : t("Sync")}
         </button>
       </div>
     </dialog>

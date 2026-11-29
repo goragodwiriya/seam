@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Paths } from "./protocol";
 
 export function saved<T>(key: string, fallback: T): T {
@@ -26,6 +27,14 @@ export function bytes(n: number) {
 }
 export const basename = (path: string) =>
   path.replace(/\/+$/, "").split("/").pop() || path;
-export const sideName = { left: "Original", right: "Modified" } as const;
+/** Side names in the current interface language. */
+export const sideName = {
+  get left() {
+    return t("Original");
+  },
+  get right() {
+    return t("Modified");
+  },
+};
 export const empty: Paths = { left: "", right: "" };
 export const native = "__TAURI_INTERNALS__" in window;

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { defaultPrefs, type Prefs } from "./prefs";
@@ -7,8 +8,8 @@ function Check({ label, hint, checked, onChange }: { label: string; hint?: strin
     <label className="pref-check">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>
-        {label}
-        {hint && <small>{hint}</small>}
+        {t(label)}
+        {hint && <small>{t(hint)}</small>}
       </span>
     </label>
   );
@@ -38,16 +39,27 @@ export default function Preferences({
   return (
     <dialog className="filters-dialog prefs-dialog" ref={dialog} onCancel={onClose} aria-labelledby="prefs-title">
       <div className="filter-heading">
-        <h2 id="prefs-title">Preferences</h2>
-        <button aria-label="Close preferences" onClick={onClose}>
+        <h2 id="prefs-title">{t("Preferences")}</h2>
+        <button aria-label={t("Close preferences")} onClick={onClose}>
           <X size={17} />
         </button>
       </div>
       <div className="filters-body prefs-body">
         <fieldset>
-          <legend>Editor</legend>
+          <legend>{t("Language")}</legend>
           <label className="pref-row">
-            Font size
+            {t("Interface language")}
+            <select value={p.language} onChange={(e) => setP({ ...p, language: e.target.value as Prefs["language"] })}>
+              <option value="system">{t("System language")}</option>
+              <option value="en">English</option>
+              <option value="th">ไทย</option>
+            </select>
+          </label>
+        </fieldset>
+        <fieldset>
+          <legend>{t("Editor")}</legend>
+          <label className="pref-row">
+            {t("Font size")}
             <input
               type="number"
               min={9}
@@ -61,7 +73,7 @@ export default function Preferences({
           <Check label="Minimap" checked={p.editor.minimap} onChange={(minimap) => editor({ minimap })} />
         </fieldset>
         <fieldset>
-          <legend>Open files</legend>
+          <legend>{t("Open files")}</legend>
           <Check
             label="Watch for changes made by other programs"
             hint="Checks the modification time every 2 seconds and when the window gets focus."
@@ -76,39 +88,39 @@ export default function Preferences({
           />
         </fieldset>
         <fieldset>
-          <legend>Text comparison (new tabs)</legend>
+          <legend>{t("Text comparison (new tabs)")}</legend>
           <label className="pref-row">
-            Whitespace
+            {t("Whitespace")}
             <select value={p.diff.whitespace} onChange={(e) => diff({ whitespace: e.target.value as Prefs["diff"]["whitespace"] })}>
-              <option value="exact">Compare exactly</option>
-              <option value="trim">Ignore at line edges</option>
-              <option value="ignore">Ignore all whitespace</option>
+              <option value="exact">{t("Compare exactly")}</option>
+              <option value="trim">{t("Ignore at line edges")}</option>
+              <option value="ignore">{t("Ignore all whitespace")}</option>
             </select>
           </label>
           <Check label="Ignore case" checked={p.diff.ignoreCase} onChange={(ignoreCase) => diff({ ignoreCase })} />
           <Check label="Ignore line endings (CR)" checked={p.diff.ignoreCr} onChange={(ignoreCr) => diff({ ignoreCr })} />
           <Check label="Ignore blank lines" checked={p.diff.ignoreBlankLines} onChange={(ignoreBlankLines) => diff({ ignoreBlankLines })} />
           <label className="pref-row">
-            Ignore lines matching
-            <input placeholder="regex, e.g. ^\s*//" value={p.diff.excludeRegex} onChange={(e) => diff({ excludeRegex: e.target.value })} />
+            {t("Ignore lines matching")}
+            <input placeholder={t("regex, e.g. ^\\s*//")} value={p.diff.excludeRegex} onChange={(e) => diff({ excludeRegex: e.target.value })} />
           </label>
         </fieldset>
         <fieldset>
-          <legend>Folder comparison</legend>
+          <legend>{t("Folder comparison")}</legend>
           <Check
             label="Quick compare: same size and modified time means identical"
             hint="Much faster on large or network folders; a file edited without changing size or time is missed."
             checked={p.folder.shallow}
             onChange={(shallow) => folder({ shallow })}
           />
-          <p className="pref-note">Text files that differ only in the following count as identical (shown as “Equivalent”):</p>
+          <p className="pref-note">{t("Text files that differ only in the following count as identical (shown as “Equivalent”):")}</p>
           <Check label="Line endings (CRLF / LF) and a missing final newline" checked={p.folder.ignoreEol} onChange={(ignoreEol) => folder({ ignoreEol })} />
           <label className="pref-row">
-            Whitespace
+            {t("Whitespace")}
             <select value={p.folder.whitespace} onChange={(e) => folder({ whitespace: e.target.value as Prefs["folder"]["whitespace"] })}>
-              <option value="exact">Compare exactly</option>
-              <option value="trim">Ignore at line edges</option>
-              <option value="ignore">Ignore all whitespace</option>
+              <option value="exact">{t("Compare exactly")}</option>
+              <option value="trim">{t("Ignore at line edges")}</option>
+              <option value="ignore">{t("Ignore all whitespace")}</option>
             </select>
           </label>
           <Check label="Letter case" checked={p.folder.ignoreCase} onChange={(ignoreCase) => folder({ ignoreCase })} />
@@ -121,11 +133,11 @@ export default function Preferences({
         </fieldset>
       </div>
       <div className="filter-footer">
-        <button onClick={() => setP(defaultPrefs)}>Restore defaults</button>
+        <button onClick={() => setP(defaultPrefs)}>{t("Restore defaults")}</button>
         <span className="push" />
-        <button onClick={onClose}>Cancel</button>
+        <button onClick={onClose}>{t("Cancel")}</button>
         <button className="filled" onClick={() => onApply(p)}>
-          Apply
+          {t("Apply")}
         </button>
       </div>
     </dialog>

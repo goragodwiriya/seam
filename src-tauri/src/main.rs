@@ -327,6 +327,7 @@ fn main() {
             file_stamps,
             read_bytes,
             desktop::choose_paths,
+            desktop::system_locale,
             desktop::open_external,
             copy_entries,
             delete_entries,

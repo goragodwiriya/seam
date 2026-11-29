@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import {
   lazy,
   Suspense,
@@ -143,33 +144,31 @@ export default function Workspace({
       <div className="workbar">
         <div className="work-title">
           <ChevronsUpDown size={16} />
-          <strong>Differences</strong>
+          <strong>{t("Differences")}</strong>
           <span className="count">{summary.changes.toLocaleString()}</span>
         </div>
         <div className="nav-controls">
           <span className="small muted">
             {change !== undefined
-              ? (change + 1).toLocaleString() +
-                " of " +
-                summary.changes.toLocaleString()
+              ? t("{n} of {total}", { n: change + 1, total: summary.changes })
               : summary.changes
                 ? ""
-                : "Files match with these options"}
+                : t("Files match with these options")}
           </span>
           <button
             disabled={!summary.changes}
             onClick={() => void jump(false)}
-            title="Previous difference (Shift+F7 / Alt+Up)"
+            title={t("Previous difference (Shift+F7 / Alt+Up)")}
           >
             <ChevronUp size={16} />
-            Previous
+            {t("Previous")}
           </button>
           <button
             disabled={!summary.changes}
             onClick={() => void jump(true)}
-            title="Next difference (F7 / Alt+Down)"
+            title={t("Next difference (F7 / Alt+Down)")}
           >
-            Next
+            {t("Next")}
             <ChevronDown size={16} />
           </button>
         </div>
@@ -179,11 +178,11 @@ export default function Workspace({
           {error ? (
             <div role="alert" className="center-message">
               {error}
-              <button onClick={() => go(row)}>Retry</button>
+              <button onClick={() => go(row)}>{t("Retry")}</button>
             </div>
           ) : frame ? (
             <Suspense
-              fallback={<div className="center-message">Opening editor…</div>}
+              fallback={<div className="center-message">{t("Opening editor…")}</div>}
             >
               <Editor
                 frame={frame}
@@ -195,7 +194,7 @@ export default function Workspace({
               />
             </Suspense>
           ) : (
-            <div className="center-message">Reading lines…</div>
+            <div className="center-message">{t("Reading lines…")}</div>
           )}
         </div>
         {summary.rows > 0 && (
@@ -207,7 +206,7 @@ export default function Workspace({
             </div>
             <input
               id="globalRow"
-              aria-label="Jump to comparison row"
+              aria-label={t("Jump to comparison row")}
               type="range"
               min="0"
               max={Math.max(0, summary.rows - 1)}
@@ -232,7 +231,7 @@ export default function Workspace({
           }}
         >
           <label>
-            Long lines · start at byte{" "}
+            {t("Long lines · start at byte")}{" "}
             <input
               type="number"
               name="byte"
@@ -242,14 +241,14 @@ export default function Workspace({
               required
             />
           </label>
-          <span>of {frame.page.maxLineBytes.toLocaleString()}</span>
-          <button className="outline">Show range</button>
+          <span>{t("of {n}", { n: frame.page.maxLineBytes })}</span>
+          <button className="outline">{t("Show range")}</button>
         </form>
       )}
       {summary.rows > 0 && (
         <div className="overview">
           <MapIcon size={15} />
-          <label htmlFor="globalRow">Comparison row</label>
+          <label htmlFor="globalRow">{t("Comparison row")}</label>
           <span className="mono">
             {(row + 1).toLocaleString()} / {summary.rows.toLocaleString()}
           </span>

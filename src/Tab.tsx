@@ -1,3 +1,4 @@
+import { plural, t, tError } from "./i18n";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
@@ -155,11 +156,11 @@ export default function Tab(props: Props) {
 
   async function discardOk() {
     if (!dirtyRef.current) return true;
-    const ok = await ask("You have unsaved changes. Discard them?", {
-      title: "Unsaved changes",
+    const ok = await ask(t("You have unsaved changes. Discard them?"), {
+      title: t("Unsaved changes"),
       kind: "warning",
-      okLabel: "Discard",
-      cancelLabel: "Keep editing",
+      okLabel: t("Discard"),
+      cancelLabel: t("Keep editing"),
     }).catch(() => false);
     if (ok) markDirty(false);
     return ok;
@@ -201,7 +202,7 @@ export default function Tab(props: Props) {
       const result = await open({
         multiple: false,
         directory: folderMode,
-        title: "Open " + sideName[side].toLowerCase() + " " + noun,
+        title: t(folderMode ? "Open {side} folder" : "Open {side} file", { side: sideName[side] }),
       });
       if (typeof result === "string") assign(side, result);
     } catch (e) {
@@ -258,7 +259,7 @@ export default function Tab(props: Props) {
     revision.current++;
     setBusy(false);
     setProgress(undefined);
-    setError("Comparison cancelled.");
+    setError(t("Comparison cancelled."));
     if (native) void api.clear(id).catch(() => {});
   }
   useEffect(() => {
@@ -380,7 +381,7 @@ export default function Tab(props: Props) {
     Number(options.whitespace !== "exact") +
     Number(!!options.excludeRegex);
   const cursorText = (s: Side, n: number, c: number) =>
-    setCursor(sideName[s] + " · Ln " + n.toLocaleString() + ", Col " + c);
+    setCursor(t("{side} · Ln {line}, Col {col}", { side: sideName[s], line: n, col: c }));
 
   return (
     <div className="tab-page" hidden={!active}>
@@ -388,34 +389,34 @@ export default function Tab(props: Props) {
         {!loaded && (
           <div className="heading">
             <div>
-              <h1>{folderMode ? "Folder comparison" : "File comparison"}</h1>
+              <h1>{folderMode ? t("Folder comparison") : t("File comparison")}</h1>
               <p>
                 {folderMode
-                  ? "Compare folder contents by relative path."
-                  : "Compare two local files, line by line."}
+                  ? t("Compare folder contents by relative path.")
+                  : t("Compare two local files, line by line.")}
               </p>
             </div>
             {!folderMode && (
-              <div className="mode" aria-label="Comparison layout">
+              <div className="mode" aria-label={t("Comparison layout")}>
                 <button
                   aria-pressed={view === "edit"}
                   onClick={() => chooseView("edit")}
-                  title="Editable side-by-side comparison with block copy"
+                  title={t("Editable side-by-side comparison with block copy")}
                 >
                   <PencilLine />
-                  Edit
+                  {t("Edit")}
                 </button>
                 <button
                   aria-pressed={view === "split"}
                   onClick={() => chooseView("split")}
-                  title="Read-only windowed view (any file size)"
+                  title={t("Read-only windowed view (any file size)")}
                 >
                   <Columns2 />
-                  Split
+                  {t("Split")}
                 </button>
                 <button aria-pressed={inline} onClick={() => chooseView("inline")}>
                   <List />
-                  Inline
+                  {t("Inline")}
                 </button>
               </div>
             )}
@@ -455,9 +456,9 @@ export default function Tab(props: Props) {
                     }}
                   >
                     <input
-                      aria-label={sideName[side] + " " + noun + " path"}
+                      aria-label={t(folderMode ? "{side} folder path" : "{side} file path", { side: sideName[side] })}
                       value={draft[side]}
-                      placeholder={"Enter " + noun + " path…"}
+                      placeholder={folderMode ? t("Enter folder path…") : t("Enter file path…")}
                       spellCheck={false}
                       onChange={(e) =>
                         setDraft({ ...draft, [side]: e.target.value })
@@ -467,8 +468,8 @@ export default function Tab(props: Props) {
                       <button
                         type="submit"
                         className="square"
-                        title="Apply paths"
-                        aria-label="Apply paths"
+                        title={t("Apply paths")}
+                        aria-label={t("Apply paths")}
                       >
                         <Check />
                       </button>
@@ -479,7 +480,7 @@ export default function Tab(props: Props) {
                       onClick={() => void browse(side)}
                     >
                       <FolderOpen />
-                      Browse
+                      {t("Browse")}
                     </button>
                   </form>
                 </section>
@@ -496,12 +497,12 @@ export default function Tab(props: Props) {
               }
             >
               <ArrowLeftRight />
-              Swap sides
+              {t("Swap sides")}
             </button>
             {!folderMode && (
               <button aria-expanded={menu} data-popover onClick={() => setMenu(!menu)}>
                 <Settings2 />
-                Diff options
+                {t("Diff options")}
                 {optionCount > 0 && <span className="count">{optionCount}</span>}
                 <ChevronDown size={13} />
               </button>
@@ -510,9 +511,9 @@ export default function Tab(props: Props) {
         )}
         {menu && (
           <div className="popover options floating" data-popover>
-            <h3>Diff options</h3>
+            <h3>{t("Diff options")}</h3>
             <label>
-              Whitespace
+              {t("Whitespace")}
               <select
                 value={options.whitespace}
                 onChange={(e) =>
@@ -523,9 +524,9 @@ export default function Tab(props: Props) {
                   })
                 }
               >
-                <option value="exact">Compare exactly</option>
-                <option value="trim">Trim line edges</option>
-                <option value="ignore">Ignore all whitespace</option>
+                <option value="exact">{t("Compare exactly")}</option>
+                <option value="trim">{t("Trim line edges")}</option>
+                <option value="ignore">{t("Ignore all whitespace")}</option>
               </select>
             </label>
             <label className="check">
@@ -536,7 +537,7 @@ export default function Tab(props: Props) {
                   setOptions({ ...options, ignoreCase: e.target.checked })
                 }
               />
-              Ignore case
+              {t("Ignore case")}
             </label>
             <label className="check">
               <input
@@ -546,7 +547,7 @@ export default function Tab(props: Props) {
                   setOptions({ ...options, ignoreCr: e.target.checked })
                 }
               />
-              Ignore carriage returns
+              {t("Ignore carriage returns")}
             </label>
             <form
               onSubmit={(e) => {
@@ -556,26 +557,26 @@ export default function Tab(props: Props) {
               }}
             >
               <label>
-                Exclude lines matching regex
+                {t("Exclude lines matching regex")}
                 <input
-                  placeholder="e.g. ^# Generated"
+                  placeholder={t("e.g. ^# Generated")}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                 />
               </label>
-              <button className="filled">Apply filter</button>
+              <button className="filled">{t("Apply filter")}</button>
             </form>
           </div>
         )}
         {!folderMode && optionCount > 0 && (
           <div className="filter-note">
             <Settings2 size={14} />
-            Showing comparison text with the selected options applied.
+            {t("Showing comparison text with the selected options applied.")}
           </div>
         )}
         <div className="viewer">
           {merging ? (
-            <Suspense fallback={<div className="center-message">Opening merge…</div>}>
+            <Suspense fallback={<div className="center-message">{t("Opening merge…")}</div>}>
               <Merge3
                 key={paths.left + "\0" + extras.three!.base + "\0" + paths.right}
                 paths={{ left: paths.left, base: extras.three!.base, right: paths.right, output: extras.three!.output } as Merge3Paths}
@@ -591,12 +592,12 @@ export default function Tab(props: Props) {
               />
             </Suspense>
           ) : previewing ? (
-            <Suspense fallback={<div className="center-message">Opening preview…</div>}>
+            <Suspense fallback={<div className="center-message">{t("Opening preview…")}</div>}>
               <Preview key={paths.left + "\0" + paths.right} paths={paths} />
             </Suspense>
           ) : editing ? (
             <Suspense
-              fallback={<div className="center-message">Opening editor…</div>}
+              fallback={<div className="center-message">{t("Opening editor…")}</div>}
             >
               <MergeEditor
                 key={paths.left + "\0" + paths.right}
@@ -621,31 +622,28 @@ export default function Tab(props: Props) {
               <span className="state-icon">
                 <CircleAlert />
               </span>
-              <h2>Unable to compare the selected paths</h2>
-              <p role="alert">{shownError}</p>
+              <h2>{t("Unable to compare the selected paths")}</h2>
+              <p role="alert">{tError(shownError)}</p>
               <button
                 className="outline"
                 onClick={() => setRetry((n) => n + 1)}
               >
-                Retry
+                {t("Retry")}
               </button>
             </div>
           ) : busy ? (
             <div className="empty-state" role="status">
               <LoaderCircle className="spinner" />
-              <h2>{progress?.phase === "compare" ? "Comparing contents…" : "Comparing…"}</h2>
+              <h2>{progress?.phase === "compare" ? t("Comparing contents…") : t("Comparing…")}</h2>
               <p>
                 {!progress
-                  ? "Reading the selected paths."
+                  ? t("Reading the selected paths.")
                   : progress.phase === "scan"
-                    ? progress.done.toLocaleString() + " entries scanned"
-                    : progress.done.toLocaleString() +
-                      " of " +
-                      progress.total.toLocaleString() +
-                      " same-size files read"}
+                    ? t("{n} entries scanned", { n: progress.done })
+                    : t("{done} of {total} files read", { done: progress.done, total: progress.total })}
               </p>
               <button className="outline" onClick={cancel}>
-                Cancel
+                {t("Cancel")}
               </button>
             </div>
           ) : folders ? (
@@ -680,19 +678,22 @@ export default function Tab(props: Props) {
               </span>
               <h2>
                 {paths.left || paths.right
-                  ? "Choose the second " + noun
-                  : "Open files or folders to compare"}
+                  ? (folderMode ? t("Choose the second folder") : t("Choose the second file"))
+                  : t("Open files or folders to compare")}
               </h2>
               <p>
-                Drop a pair here, or choose the{" "}
-                {paths.left ? "modified" : "original"} {noun}.
+                {t("Drop a pair here, or choose the {which}.", {
+                  which: t(
+                    (paths.left ? "modified" : "original") + " " + noun,
+                  ),
+                })}
               </p>
               <button
                 className="filled"
                 onClick={() => void browse(paths.left ? "right" : "left")}
               >
                 <Plus />
-                Open {paths.left ? "modified" : "original"} {noun}
+                {t("Open {which}", { which: t((paths.left ? "modified" : "original") + " " + noun) })}
                 <ArrowUpRight size={14} />
               </button>
             </div>
@@ -703,19 +704,19 @@ export default function Tab(props: Props) {
         <span className="status">
           <i className={busy ? "working" : shownError ? "bad" : ""} />
           {busy
-            ? "Comparing"
+            ? t("Comparing")
             : shownError
-              ? "Comparison error"
+              ? t("Comparison error")
               : comparison || editing || previewing
-                ? "Compared"
-                : "Ready"}
+                ? t("Compared")
+                : t("Ready")}
         </span>
-        {deleted && <span className="status-warning">File deleted on disk</span>}
+        {deleted && <span className="status-warning">{t("File deleted on disk")}</span>}
         {editing && mergeStats && (
           <span>
             {mergeStats.changes
-              ? mergeStats.changes.toLocaleString() + (mergeStats.changes === 1 ? " difference" : " differences")
-              : "No differences"}
+              ? plural(mergeStats.changes, "{n} difference", "{n} differences")
+              : t("No differences")}
           </span>
         )}
         {stats && !previewing && (
@@ -734,8 +735,8 @@ export default function Tab(props: Props) {
         <span className="footer-right">
           {folders
             ? folderStatus.text +
-              (folders.errors ? " · " + folders.errors.toLocaleString() + " unreadable" : "")
-            : cursor || "Local files"}
+              (folders.errors ? " · " + t("{n} unreadable", { n: folders.errors }) : "")
+            : cursor || t("Local files")}
         </span>
       </footer>
     </div>
