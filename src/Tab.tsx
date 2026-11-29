@@ -33,7 +33,7 @@ import Folders, { freshMemory, type FolderHandle } from "./Folders";
 import type { MergeHandle, MergeStats } from "./MergeEditor";
 import type { Merge3Paths } from "./Merge3";
 import type { Prefs } from "./prefs";
-import { bytes, empty, native, save, saved, sideName } from "./util";
+import { bytes, empty, native, parentOf, save, saved, sideName, startingPath } from "./util";
 
 const MergeEditor = lazy(() => import("./MergeEditor"));
 const Preview = lazy(() => import("./Preview"));
@@ -198,9 +198,14 @@ export default function Tab(props: Props) {
   }
   async function browse(side: Side) {
     try {
+      const other = draft[side === "left" ? "right" : "left"];
+      const defaultPath = draft[side].trim()
+        ? await startingPath(draft[side], folderMode)
+        : await startingPath(parentOf(other), true);
       const result = await open({
         multiple: false,
         directory: folderMode,
+        defaultPath,
         title: t(folderMode ? "Open {side} folder" : "Open {side} file", { side: sideName[side] }),
       });
       if (typeof result === "string") assign(side, result);

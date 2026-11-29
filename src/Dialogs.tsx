@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, X } from "lucide-react";
 import { api, type GitInfo, type Paths, type Side } from "./protocol";
-import { basename } from "./util";
+import { basename, startingPath } from "./util";
 
 function useModal() {
   const ref = useRef<HTMLDialogElement>(null);
@@ -41,9 +41,13 @@ function PathField({
           className="square"
           title={t("Browse")}
           onClick={async () => {
-            const picked = await open({ multiple: false, directory, title: label }).catch(
-              () => null,
-            );
+            const defaultPath = await startingPath(value, directory);
+            const picked = await open({
+              multiple: false,
+              directory,
+              defaultPath,
+              title: label,
+            }).catch(() => null);
             if (typeof picked === "string") onChange(picked);
           }}
         >
