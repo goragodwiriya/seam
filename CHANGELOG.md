@@ -5,7 +5,7 @@
 - Files open on their first difference, in every view including three-way merge.
 - The edit view shows a blue bar when the two files match, including after replacing every difference, with a reminder to save.
 - Buttons in the middle toolbar copy the current block to the other side and move to the previous or next difference, or replace every difference. Past the last difference of a file opened from a folder comparison, Seam offers to save and opens the next file that differs.
-- Browse starts at the path in the path bar. The path bar is always shown, each path over its own pane, and the edit view no longer repeats the paths.
+- The path bar is read-only: click anywhere on a path to choose another file or folder, starting at that path. The path bar is always shown, each path over its own pane, and the edit view no longer repeats the paths.
 - Menus and messages say left and right instead of Original and Modified.
 - The window title names the files or folders being compared and where they are.
 - The folder list drops the Status column; row colours show the status and the tooltip names it.

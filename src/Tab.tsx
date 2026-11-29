@@ -5,7 +5,6 @@ import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeftRight,
   ArrowUpRight,
-  Check,
   ChevronDown,
   CircleAlert,
   Columns2,
@@ -473,36 +472,29 @@ export default function Tab(props: Props) {
                       </span>
                     )}
                   </div>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      accept({ ...draft });
-                    }}
-                  >
-                    <input
-                      aria-label={t(folderMode ? "{side} folder path" : "{side} file path", {
+                  {/* Read-only: a click anywhere on the path opens the chooser at that path. */}
+                  <button
+                    type="button"
+                    className="path-pick"
+                    title={paths[side] || undefined}
+                    aria-label={t(
+                      folderMode ? "Choose the {side} folder" : "Choose the {side} file",
+                      {
                         side: sideName[side],
-                      })}
-                      value={draft[side]}
-                      placeholder={folderMode ? t("Enter folder path…") : t("Enter file path…")}
-                      spellCheck={false}
-                      onChange={(e) => setDraft({ ...draft, [side]: e.target.value })}
-                    />
-                    {draft[side] !== paths[side] && (
-                      <button
-                        type="submit"
-                        className="square"
-                        title={t("Apply paths")}
-                        aria-label={t("Apply paths")}
-                      >
-                        <Check />
-                      </button>
+                      },
                     )}
-                    <button type="button" className="browse" onClick={() => void browse(side)}>
-                      <FolderOpen />
-                      {t("Browse")}
-                    </button>
-                  </form>
+                    onClick={() => void browse(side)}
+                  >
+                    <FolderOpen size={15} />
+                    <span className={"path-text" + (paths[side] ? "" : " empty")}>
+                      <bdi>
+                        {paths[side] ||
+                          (folderMode
+                            ? t("Click to choose a folder…")
+                            : t("Click to choose a file…"))}
+                      </bdi>
+                    </span>
+                  </button>
                 </section>
               );
             })}

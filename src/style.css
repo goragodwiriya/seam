@@ -212,10 +212,38 @@ h1 {
   color: var(--muted);
   font-size: 11px;
 }
-.file-card form {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.path-pick {
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: "IBM Plex Mono", monospace;
+  font-weight: 400;
+}
+.path-pick:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.path-pick svg {
+  flex: none;
+  color: var(--muted);
+}
+/* Long paths keep their end (the names) in view. */
+.path-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.path-text.empty {
+  direction: ltr;
+  color: var(--muted);
 }
 input:not([type="checkbox"]):not([type="range"]),
 select {
@@ -226,10 +254,6 @@ select {
   border-radius: 5px;
   padding: 7px 9px;
   font-size: 12px;
-}
-.file-card input {
-  flex: 1;
-  font-family: "IBM Plex Mono", monospace;
 }
 input::placeholder {
   color: var(--muted);
