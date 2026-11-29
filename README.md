@@ -2,7 +2,7 @@
 
 **Fast file and folder comparison for Linux, with Meld-style editing.**
 
-[ภาษาไทย](README.th.md) · [Download](https://github.com/goragodwiriya/seam/releases/latest) · [Changelog](CHANGELOG.md)
+[Website](https://goragodwiriya.github.io/seam/) · [ภาษาไทย](README.th.md) · [Download](https://github.com/goragodwiriya/seam/releases/latest) · [Changelog](CHANGELOG.md)
 
 Seam compares files and folders side by side. You can edit both sides, copy changes across with one click, merge three versions, and compare against any Git revision. It handles gigabyte-sized files and folder trees with tens of thousands of entries without freezing, and it works fully offline.
 

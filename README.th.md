@@ -2,7 +2,7 @@
 
 **โปรแกรมเปรียบเทียบไฟล์และโฟลเดอร์บน Linux ที่เร็ว และแก้ไขได้แบบ Meld**
 
-[English](README.md) · [ดาวน์โหลด](https://github.com/goragodwiriya/seam/releases/latest) · [บันทึกการเปลี่ยนแปลง](CHANGELOG.md)
+[เว็บไซต์](https://goragodwiriya.github.io/seam/) · [English](README.md) · [ดาวน์โหลด](https://github.com/goragodwiriya/seam/releases/latest) · [บันทึกการเปลี่ยนแปลง](CHANGELOG.md)
 
 Seam เปรียบเทียบไฟล์และโฟลเดอร์แบบวางคู่กัน แก้ไขได้ทั้งสองฝั่ง คัดลอกความต่างข้ามฝั่งได้ในคลิกเดียว รวมไฟล์สามฉบับ (3-way merge) และเทียบกับ revision ใดก็ได้ใน Git เปิดไฟล์ระดับกิกะไบต์และโฟลเดอร์ที่มีหลายหมื่นรายการได้โดยไม่ค้าง และทำงานแบบออฟไลน์ทั้งหมด
 
