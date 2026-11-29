@@ -213,7 +213,9 @@ export const api = {
   readBytes: (path: string, limit: number) =>
     invoke<ArrayBuffer>("read_bytes", { path, limit }),
   /** Native GTK chooser; the selection arrives as an `open-paths` event. */
-  choosePaths: (folders: boolean) => invoke<void>("choose_paths", { folders }),
+  choosePaths: (folders: boolean, lang?: string) => invoke<void>("choose_paths", { folders, lang }),
+  /** The session locale, e.g. "th_TH.UTF-8" (empty when unset). */
+  systemLocale: () => invoke<string>("system_locale"),
   /** Opens with the default application, or shows the item in the file manager. */
   openExternal: (path: string, reveal: boolean) =>
     invoke<void>("open_external", { path, reveal }),

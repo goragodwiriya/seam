@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 
@@ -108,7 +109,7 @@ export function MenuBar({ menus }: { menus: MenuDef[] }) {
   const close = () => setOpen(undefined);
   useDismiss(open !== undefined, close);
   return (
-    <nav className="menubar" data-menu aria-label="Main menu">
+    <nav className="menubar" data-menu aria-label={t("Main menu")}>
       {menus.map((m, i) => (
         <div key={m.label} className="menubar-entry">
           <button

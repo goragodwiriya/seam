@@ -1,3 +1,4 @@
+import { t, tError } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, FolderOpen } from "lucide-react";
 import { api, type Paths, type Side } from "./protocol";
@@ -99,23 +100,23 @@ export default function Preview({ paths }: { paths: Paths }) {
     <div className="preview">
       <div className="preview-bar">
         {kind === "image" && (
-          <div className="mode small" aria-label="Image comparison">
+          <div className="mode small" aria-label={t("Image comparison")}>
             <button aria-pressed={mode === "side"} onClick={() => setMode("side")}>
-              Side by side
+              {t("Side by side")}
             </button>
             <button aria-pressed={mode === "diff"} onClick={() => setMode("diff")}>
-              Difference
+              {t("Difference")}
             </button>
           </div>
         )}
         <span className={"preview-verdict" + (identical ? " same" : identical === false ? " differ" : "")}>
           {identical === undefined
-            ? "Loading…"
+            ? t("Loading…")
             : identical
               ? truncated
-                ? "First " + bytes(limit) + " identical"
-                : "Byte-identical files"
-              : "Files differ"}
+                ? t("First {size} identical", { size: bytes(limit) })
+                : t("Byte-identical files")
+              : t("Files differ")}
         </span>
       </div>
       {kind === "image" && mode === "diff" ? (
@@ -130,7 +131,7 @@ export default function Preview({ paths }: { paths: Paths }) {
                   <span className="small muted">
                     {files[side]!.width ? files[side]!.width + "×" + files[side]!.height + " · " : ""}
                     {kind === "binary" && files[side]!.data!.length >= limit
-                      ? "first " + bytes(limit)
+                      ? t("first {size}", { size: bytes(limit) })
                       : bytes(files[side]!.data!.length)}
                   </span>
                 )}
@@ -138,14 +139,14 @@ export default function Preview({ paths }: { paths: Paths }) {
                   <>
                     <button
                       className="square"
-                      title="Open with default app"
+                      title={t("Open with default app")}
                       onClick={() => void api.openExternal(paths[side], false).catch(() => {})}
                     >
                       <ExternalLink size={14} />
                     </button>
                     <button
                       className="square"
-                      title="Show in file manager"
+                      title={t("Show in file manager")}
                       onClick={() => void api.openExternal(paths[side], true).catch(() => {})}
                     >
                       <FolderOpen size={14} />
@@ -155,9 +156,9 @@ export default function Preview({ paths }: { paths: Paths }) {
               </header>
               <div className="preview-body">
                 {files[side]?.error ? (
-                  <p className="muted">{files[side]!.missing ? "No file on the " + sideName[side] + " side." : files[side]!.error}</p>
+                  <p className="muted">{files[side]!.missing ? t("No file on the {side} side.", { side: sideName[side] }) : tError(files[side]!.error)}</p>
                 ) : !files[side] ? (
-                  <p className="muted">Loading…</p>
+                  <p className="muted">{t("Loading…")}</p>
                 ) : kind === "image" ? (
                   <img
                     className="checker"
@@ -190,10 +191,10 @@ export default function Preview({ paths }: { paths: Paths }) {
 /** Pixel difference: matching pixels are faded, differing ones are red. */
 function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [text, setText] = useState("Loading…");
+  const [text, setText] = useState(t("Loading…"));
   useEffect(() => {
     if (!left?.url || !right?.url) {
-      setText(left?.error || right?.error ? "Both images are needed for a difference view." : "Loading…");
+      setText(left?.error || right?.error ? t("Both images are needed for a difference view.") : t("Loading…"));
       return;
     }
     let alive = true;
@@ -201,7 +202,7 @@ function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
       new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("Unable to decode image"));
+        img.onerror = () => reject(new Error(t("Unable to decode image")));
         img.src = url;
       });
     Promise.all([load(left.url), load(right.url)])
@@ -209,7 +210,7 @@ function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
         if (!alive || !canvas.current) return;
         if (a.naturalWidth !== b.naturalWidth || a.naturalHeight !== b.naturalHeight) {
           setText(
-            "Sizes differ: " + a.naturalWidth + "×" + a.naturalHeight + " and " + b.naturalWidth + "×" + b.naturalHeight,
+            t("Sizes differ: {a} and {b}", { a: a.naturalWidth + "×" + a.naturalHeight, b: b.naturalWidth + "×" + b.naturalHeight }),
           );
           return;
         }
@@ -245,11 +246,11 @@ function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
         const share = (changed / (w * h)) * 100;
         setText(
           changed
-            ? changed.toLocaleString() + " pixels differ (" + share.toFixed(share < 1 ? 2 : 1) + "%)"
-            : "Pixels are identical",
+            ? t("{n} pixels differ ({share}%)", { n: changed, share: share.toFixed(share < 1 ? 2 : 1) })
+            : t("Pixels are identical"),
         );
       })
-      .catch((e) => alive && setText(String(e)));
+      .catch((e) => alive && setText(tError(e)));
     return () => {
       alive = false;
     };

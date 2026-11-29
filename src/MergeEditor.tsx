@@ -1,3 +1,4 @@
+import { plural, t, tError } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, message, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { ChevronDown, ChevronUp, Save } from "lucide-react";
@@ -91,7 +92,7 @@ interface Props {
 const LINK = 64;
 const BUTTON = 22;
 const sides = ["left", "right"] as const;
-const sideName = { left: "Original", right: "Modified" };
+const sideName = names;
 
 function top(ed: Ed, line: number) {
   const count = ed.getModel()!.getLineCount();
@@ -217,9 +218,9 @@ export default function MergeEditor(props: Props) {
       setCount(result.chunks.length);
       setNote(
         result.regexError
-          ? "Invalid exclude regex: " + result.regexError
+          ? t("Invalid exclude regex: {error}", { error: result.regexError })
           : result.timedOut
-            ? "Difference search timed out; some blocks may be wider than necessary."
+            ? t("Difference search timed out; some blocks may be wider than necessary.")
             : "",
       );
       current.current.onStats({
@@ -584,7 +585,7 @@ export default function MergeEditor(props: Props) {
       setChanged((c) => ({ ...c, [side]: undefined }));
     } catch (e) {
       // Keep the open text; the file may be mid-write or no longer readable as text.
-      setNote("Could not reload " + sideName[side].toLowerCase() + " file: " + String(e));
+      setNote(t("Could not reload the {side} file: {error}", { side: sideName[side], error: tError(e) }));
     }
   };
   const checking = useRef(false);
@@ -646,9 +647,8 @@ export default function MergeEditor(props: Props) {
       if (now === "") {
         setDocs((prev) => prev && { ...prev, [side]: { ...prev[side], deleted: true } });
         const ok = await ask(
-          doc.path + "\n\nwas deleted by another program after you opened it. Saving creates it again with your version." +
-            " Folders above it are created if needed.",
-          { title: "File deleted on disk", kind: "warning", okLabel: "Save anyway", cancelLabel: "Cancel" },
+          t("{path}\n\nwas deleted by another program after you opened it. Saving creates it again with your version. Folders above it are created if needed.", { path: doc.path }),
+          { title: t("File deleted on disk"), kind: "warning", okLabel: t("Save anyway"), cancelLabel: t("Cancel") },
         ).catch(() => false);
         if (!ok) return;
         return save(side, true);
@@ -675,14 +675,14 @@ export default function MergeEditor(props: Props) {
     } catch (e) {
       const text = String(e);
       if (text.startsWith("CONFLICT:")) {
-        const overwrite = await ask(text.slice(9) + "\nOverwrite it with your version?", {
-          title: "File changed on disk",
+        const overwrite = await ask(t("{path} changed on disk since it was opened.\nOverwrite it with your version?", { path: text.slice(9).replace(/ changed on disk since it was opened\.$/, "") }), {
+          title: t("File changed on disk"),
           kind: "warning",
-          okLabel: "Overwrite",
-          cancelLabel: "Cancel",
+          okLabel: t("Overwrite"),
+          cancelLabel: t("Cancel"),
         }).catch(() => false);
         if (overwrite) await save(side, true);
-      } else await message(text, { title: "Unable to save", kind: "error" }).catch(() => setError(text));
+      } else await message(tError(text), { title: t("Unable to save"), kind: "error" }).catch(() => setError(text));
     }
   };
   const saveRef = useRef(save);
@@ -700,19 +700,19 @@ export default function MergeEditor(props: Props) {
       props.paths.right,
     );
     if (!text) {
-      await message("The files have no differences with the current options.", { title: "Export patch" }).catch(() => {});
+      await message(t("The files have no differences with the current options."), { title: t("Export patch") }).catch(() => {});
       return;
     }
     const target = await saveDialog({
-      title: "Export patch",
+      title: t("Export patch"),
       defaultPath: props.paths.right.replace(/[^/]*$/, "") + basename(props.paths.right) + ".diff",
-      filters: [{ name: "Patch", extensions: ["diff", "patch"] }],
+      filters: [{ name: t("Patch"), extensions: ["diff", "patch"] }],
     }).catch(() => null);
     if (!target) return;
     try {
       await api.saveText(target, text, null);
     } catch (e) {
-      await message(String(e), { title: "Unable to export patch", kind: "error" }).catch(() => {});
+      await message(tError(e), { title: t("Unable to export patch"), kind: "error" }).catch(() => {});
     }
   };
   const focusedEditor = () => editors.current[focused.current];
@@ -737,11 +737,11 @@ export default function MergeEditor(props: Props) {
         const edited = sides.filter((s) => d[s].dirty);
         if (
           edited.length &&
-          !(await ask("Discard unsaved edits in " + edited.map((s) => names[s]).join(" and ") + " and reload from disk?", {
-            title: "Reload from disk",
+          !(await ask(t("Discard unsaved edits in {sides} and reload from disk?", { sides: edited.map((s) => names[s]).join(t(" and ")) }), {
+            title: t("Reload from disk"),
             kind: "warning",
-            okLabel: "Discard and reload",
-            cancelLabel: "Cancel",
+            okLabel: t("Discard and reload"),
+            cancelLabel: t("Cancel"),
           }).catch(() => false))
         )
           return;
@@ -752,19 +752,19 @@ export default function MergeEditor(props: Props) {
   if (error)
     return (
       <div className="center-message" role="alert">
-        <span>Editable comparison unavailable: {error}</span>
+        <span>{t("Editable comparison unavailable: {error}", { error: tError(error) })}</span>
         <button className="outline" onClick={() => props.onFallback(/binary/i.test(error))}>
-          {/binary/i.test(error) ? "Show preview" : "Open read-only view"}
+          {/binary/i.test(error) ? t("Show preview") : t("Open read-only view")}
         </button>
       </div>
     );
 
   const title = (from: Side) =>
     mode === "delete"
-      ? "Delete this block from " + sideName[from] + " (Ctrl)"
+      ? t("Delete this block from {side} (Ctrl)", { side: sideName[from] })
       : mode === "insert"
-        ? "Insert this block into " + sideName[other(from)] + " below its block (Shift)"
-        : "Replace the " + sideName[other(from)] + " block with this one (Alt+" + (from === "left" ? "Right" : "Left") + ")";
+        ? t("Insert this block into {side} below its block (Shift)", { side: sideName[other(from)] })
+        : t("Replace the {side} block with this one (Alt+{key})", { side: sideName[other(from)], key: from === "left" ? "→" : "←" });
   return (
     <div className="workspace merge">
       <div className="merge-heads">
@@ -776,32 +776,32 @@ export default function MergeEditor(props: Props) {
                 {props.labels?.[side] ?? props.paths[side]}
               </bdi>
             </span>
-            {props.readOnly?.[side] && <span className="merge-badge">read-only</span>}
+            {props.readOnly?.[side] && <span className="merge-badge">{t("read-only")}</span>}
             {docs?.[side].deleted && (
-              <span className="merge-badge deleted" title="Deleted by another program. Saving creates the file again.">
-                deleted on disk
+              <span className="merge-badge deleted" title={t("Deleted by another program. Saving creates the file again.")}>
+                {t("deleted on disk")}
               </span>
             )}
             {docs?.[side].missing && (
-              <span className="merge-new" title="This file does not exist yet. Saving creates it.">
-                new file
+              <span className="merge-new" title={t("This file does not exist yet. Saving creates it.")}>
+                {t("new file")}
               </span>
             )}
             <button
               className="square"
               disabled={!docs?.[side].dirty || !!props.readOnly?.[side]}
-              title={"Save " + sideName[side].toLowerCase() + " file (Ctrl+S)"}
+              title={t("Save the {side} file (Ctrl+S)", { side: sideName[side] })}
               onClick={() => void save(side)}
             >
               <Save size={15} />
             </button>
           </div>
         ))}
-        <div className="merge-nav" title={count ? count + " differences" : "No differences"}>
-          <button className="square" disabled={!count} onClick={() => go(false)} title="Previous difference (Shift+F7 / Alt+Up)">
+        <div className="merge-nav" title={count ? plural(count, "{n} difference", "{n} differences") : t("No differences")}>
+          <button className="square" disabled={!count} onClick={() => go(false)} title={t("Previous difference (Shift+F7 / Alt+Up)")}>
             <ChevronUp size={15} />
           </button>
-          <button className="square" disabled={!count} onClick={() => go(true)} title="Next difference (F7 / Alt+Down)">
+          <button className="square" disabled={!count} onClick={() => go(true)} title={t("Next difference (F7 / Alt+Down)")}>
             <ChevronDown size={15} />
           </button>
         </div>
@@ -817,16 +817,16 @@ export default function MergeEditor(props: Props) {
                   <>
                     <span>
                       {c.kind === "deleted"
-                        ? sideName[side] + " file was deleted on disk. Saving recreates it."
-                        : sideName[side] + " file changed on disk and you have unsaved edits."}
+                        ? t("The {side} file was deleted on disk. Saving recreates it.", { side: sideName[side] })
+                        : t("The {side} file changed on disk and you have unsaved edits.", { side: sideName[side] })}
                     </span>
                     {c.kind === "changed" && (
                       <button className="outline" onClick={() => void reload(side)}>
-                        Reload from disk
+                        {t("Reload from disk")}
                       </button>
                     )}
                     <button className="outline" onClick={() => keepMine(side)}>
-                      {c.kind === "changed" ? "Keep my version" : "OK"}
+                      {c.kind === "changed" ? t("Keep my version") : t("OK")}
                     </button>
                   </>
                 )}
@@ -868,7 +868,7 @@ export default function MergeEditor(props: Props) {
         </div>
         <div className="merge-pane" ref={hosts.right} />
       </div>
-      {!ready && <div className="center-message merge-loading">Reading files…</div>}
+      {!ready && <div className="center-message merge-loading">{t("Reading files…")}</div>}
     </div>
   );
 }

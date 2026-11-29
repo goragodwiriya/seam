@@ -1,8 +1,9 @@
+import { t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { api, type FolderStatus } from "./protocol";
 
-export const statusNames: Record<FolderStatus, string> = {
+const statusKeys: Record<FolderStatus, string> = {
   same: "Identical",
   modified: "Changed",
   leftOnly: "Original only",
@@ -10,6 +11,10 @@ export const statusNames: Record<FolderStatus, string> = {
   typeChanged: "Type changed",
   error: "Unreadable",
 };
+/** Status names in the current interface language. */
+export const statusNames = new Proxy(statusKeys, {
+  get: (keys, status: string) => (status in keys ? t(keys[status as FolderStatus]) : undefined),
+}) as Record<FolderStatus, string>;
 interface Rule {
   name: string;
   active: boolean;
@@ -157,14 +162,14 @@ export default function FolderFilters({
       aria-labelledby="filters-title"
     >
       <div className="filter-heading">
-        <h2 id="filters-title">Folder filters</h2>
-        <button aria-label="Close filters" onClick={onClose}>
+        <h2 id="filters-title">{t("Folder filters")}</h2>
+        <button aria-label={t("Close filters")} onClick={onClose}>
           <X size={17} />
         </button>
       </div>
       <div className="filters-body">
         <fieldset>
-          <legend>Show in results</legend>
+          <legend>{t("Show in results")}</legend>
           <div className="status-choices">
             {(Object.keys(statusNames) as FolderStatus[]).map((s) => (
               <label key={s}>
@@ -186,9 +191,9 @@ export default function FolderFilters({
           </div>
         </fieldset>
         <fieldset>
-          <legend>Exclude from comparison</legend>
+          <legend>{t("Exclude from comparison")}</legend>
           <p>
-            Checked rules skip matching files and entire folders on both sides.
+            {t("Checked rules skip matching files and entire folders on both sides.")}
           </p>
           <div className="rule-list">
             {draft.rules.map((r, i) => (
@@ -199,16 +204,16 @@ export default function FolderFilters({
                     checked={r.active}
                     onChange={(e) => update(i, { active: e.target.checked })}
                   />
-                  {r.name || "Untitled rule"}
+                  {r.name ? t(r.name) : t("Untitled rule")}
                 </label>
                 <code title={r.patterns}>
                   {r.patterns.split("\n").join("  ")}
                 </code>
                 <button
                   onClick={() => select(selected === i ? null : i)}
-                  aria-label={"Edit " + r.name}
+                  aria-label={t("Edit {name}", { name: r.name })}
                 >
-                  Edit
+                  {t("Edit")}
                 </button>
               </div>
             ))}
@@ -226,19 +231,19 @@ export default function FolderFilters({
             }}
           >
             <Plus size={14} />
-            Add rule
+            {t("Add rule")}
           </button>
           {rule && selected !== null && (
             <div className="rule-editor">
               <label>
-                Rule name
+                {t("Rule name")}
                 <input
                   value={rule.name}
                   onChange={(e) => update(selected, { name: e.target.value })}
                 />
               </label>
               <label>
-                Patterns · one per line
+                {t("Patterns · one per line")}
                 <textarea
                   rows={4}
                   value={rule.patterns}
@@ -262,7 +267,7 @@ export default function FolderFilters({
                 }}
               >
                 <Trash2 size={14} />
-                Remove rule
+                {t("Remove rule")}
               </button>
             </div>
           )}
@@ -274,13 +279,13 @@ export default function FolderFilters({
         </p>
       )}
       <div className="filter-footer">
-        <button onClick={onClose}>Cancel</button>
+        <button onClick={onClose}>{t("Cancel")}</button>
         <button
           className="filled"
           disabled={saving}
           onClick={() => void apply()}
         >
-          Apply filters
+          {t("Apply filters")}
         </button>
       </div>
     </dialog>

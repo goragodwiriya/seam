@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { DiffEditor } from "@monaco-editor/react";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import type { DiffWindow, Side, Summary } from "./protocol";
@@ -159,7 +160,7 @@ export default function Editor(props: Props) {
       modifiedLanguage={language(summary.right)}
       theme={themeName(props.theme)}
       onMount={setEditor}
-      loading={<div className="center-message">Opening editor…</div>}
+      loading={<div className="center-message">{t("Opening editor…")}</div>}
       options={{
         readOnly: true,
         originalEditable: false,

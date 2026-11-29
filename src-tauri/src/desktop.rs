@@ -137,15 +137,33 @@ pub async fn is_folder(path: String) -> Result<bool, String> {
     .await
     .map_err(|e| e.to_string())?
 }
-fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first: Option<PathBuf>) {
-    let noun = if folders { "folders" } else { "files" };
-    let title = if first.is_some() {
-        format!(
-            "Choose the other {}",
-            if folders { "folder" } else { "file" }
-        )
-    } else {
-        format!("Select one or two {noun}")
+/// The locale the session runs in, from the usual environment variables.
+pub fn system_locale_name() -> String {
+    ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .find(|v| !v.is_empty() && v != "C" && v != "POSIX")
+        .unwrap_or_default()
+}
+#[tauri::command]
+pub fn system_locale() -> String {
+    system_locale_name()
+}
+/// Interface language for native dialogs: the page passes its choice; startup uses the session locale.
+fn is_thai(lang: Option<&str>) -> bool {
+    lang.map_or_else(|| system_locale_name().starts_with("th"), |l| l == "th")
+}
+
+fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first: Option<PathBuf>, thai: bool) {
+    let title = match (first.is_some(), folders, thai) {
+        (true, true, true) => "เลือกโฟลเดอร์อีกโฟลเดอร์",
+        (true, false, true) => "เลือกไฟล์อีกไฟล์",
+        (false, true, true) => "เลือกหนึ่งหรือสองโฟลเดอร์",
+        (false, false, true) => "เลือกหนึ่งหรือสองไฟล์",
+        (true, true, false) => "Choose the other folder",
+        (true, false, false) => "Choose the other file",
+        (false, true, false) => "Select one or two folders",
+        (false, false, false) => "Select one or two files",
     };
     let dialog = FileChooserDialog::with_buttons(
         Some(&title),
@@ -156,8 +174,8 @@ fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first
             FileChooserAction::Open
         },
         &[
-            ("Cancel", ResponseType::Cancel),
-            ("Select", ResponseType::Accept),
+            (if thai { "ยกเลิก" } else { "Cancel" }, ResponseType::Cancel),
+            (if thai { "เลือก" } else { "Select" }, ResponseType::Accept),
         ],
     );
     dialog.set_modal(true);
@@ -171,7 +189,7 @@ fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first
             let mut paths: Vec<_> = first.iter().cloned().collect();
             paths.extend(dialog.filenames());
             if paths.len() > 2 {
-                dialog.set_title("Select at most two items");
+                dialog.set_title(if thai { "เลือกได้ไม่เกินสองรายการ" } else { "Select at most two items" });
                 return;
             }
             let selected: Vec<String> = paths
@@ -200,7 +218,7 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         if let Some(path) = first {
             let app = app.handle().clone();
             gtk::glib::idle_add_local_once(move || {
-                choose(&app, &parent, path.is_dir(), Some(path))
+                choose(&app, &parent, path.is_dir(), Some(path), is_thai(None))
             });
         }
     }
@@ -210,12 +228,12 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 /// Shows the native GTK chooser for one or two files or folders; the result
 /// arrives in the page as an `open-paths` event.
 #[tauri::command]
-pub fn choose_paths(app: AppHandle, folders: bool) -> Result<(), String> {
+pub fn choose_paths(app: AppHandle, folders: bool, lang: Option<String>) -> Result<(), String> {
     let handle = app.clone();
     app.run_on_main_thread(move || {
         if let Some(window) = handle.get_webview_window("main") {
             if let Ok(parent) = window.gtk_window() {
-                choose(&handle, &parent, folders, None);
+                choose(&handle, &parent, folders, None, is_thai(lang.as_deref()));
             }
         }
     })
@@ -261,7 +279,7 @@ fn serve(listener: UnixListener, app: AppHandle) {
                 if pick_second {
                     if let Some(first) = paths.first() {
                         let first = PathBuf::from(first);
-                        choose(&handle, &gtk_window, first.is_dir(), Some(first));
+                        choose(&handle, &gtk_window, first.is_dir(), Some(first), is_thai(None));
                         return;
                     }
                 }

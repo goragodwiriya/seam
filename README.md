@@ -13,7 +13,7 @@ Seam เป็นโปรแกรมเดสก์ท็อปสำหรั
 แพ็กเกจที่สร้างไว้เป็นรุ่น amd64 สำหรับระบบตระกูล Ubuntu 24.04 ที่มี WebKitGTK 4.1 รันคำสั่งจากโฟลเดอร์โปรเจกต์
 
 ```bash
-sudo apt install ./release/Seam_0.9.0_amd64.deb
+sudo apt install ./release/Seam_0.10.0_amd64.deb
 seam
 ```
 
@@ -86,6 +86,12 @@ git config --global merge.tool seam
 - **Open files**: เฝ้าดูไฟล์ที่เปิดอยู่ และโหลดใหม่อัตโนมัติเมื่อไม่มีงานค้าง (ปิดได้ทั้งสองอย่าง)
 - **Text comparison**: ค่าเริ่มต้นของ Diff options สำหรับแท็บใหม่ รวม **Ignore blank lines** และ regex บรรทัดที่ไม่นำมาเทียบ
 - **Folder comparison**: **Quick compare** ถือว่าไฟล์ขนาดและเวลาแก้ไขเท่ากันคือไฟล์เดียวกันโดยไม่อ่านเนื้อหา และนับไฟล์ข้อความที่ต่างกันเพียง line ending (CRLF/LF และ newline ท้ายไฟล์), whitespace, ตัวพิมพ์ หรือบรรทัดว่าง ว่าเหมือนกัน (สถานะ **Equivalent** สีเขียว พร้อมเหตุผลเมื่อชี้) และเลือกได้ว่าจะสแกนใหม่เมื่อกลับมาที่หน้าต่างหรือไม่ เปลี่ยนตัวเลือกโฟลเดอร์แล้วแท็บโฟลเดอร์จะสแกนใหม่
+
+## ภาษา
+
+Seam แสดงเมนู ข้อความ และกล่องโต้ตอบเป็นภาษาไทยหรืออังกฤษตาม locale ของระบบ (`LC_ALL`, `LC_MESSAGES`, `LANG`, `LANGUAGE`) เปลี่ยนได้ที่ **Edit → Preferences → Language** (ตามระบบ / English / ไทย) โดยมีผลทันที วันที่ในตารางโฟลเดอร์ใช้รูปแบบของภาษานั้น (ภาษาไทยเป็น พ.ศ.) ตัวเลือกไฟล์ของ GTK และเมนูคลิกขวาใน Nemo/Nautilus ก็เป็นภาษาไทยด้วย ส่วนกล่อง Find/Replace ภายใน Monaco ยังเป็นภาษาอังกฤษ
+
+ข้อความอังกฤษในโค้ดเป็นคีย์ของ `t()` ใน [src/i18n.ts](src/i18n.ts) และคำแปลอยู่ใน [src/locales/th.ts](src/locales/th.ts) ข้อความผิดพลาดจาก Rust ที่รู้จักจะแปลตามรูปแบบโดยคงพาธและรายละเอียดไว้ เมื่อเพิ่มข้อความใหม่ให้รัน `npm run i18n:check` เพื่อหาคำที่ยังไม่มีคำแปล
 
 ## ไฟล์ถูกลบหรือแก้จากที่อื่น
 
@@ -184,13 +190,14 @@ flowchart LR
 | `clear_diff` | `slot` | ปล่อย session และ snapshot ของแท็บเมื่อเอาพาธออกหรือปิดแท็บ |
 | `read_text` | `path` | `TextFile` มีข้อความทั้งไฟล์ (UTF-8 ไม่เกิน 32 MiB), `crlf`, `missing` (ไฟล์ยังไม่มี เปิดเป็นไฟล์ว่าง) และ `stamp` เวลาแก้ไขระดับนาโนวินาที สำหรับมุมมอง Edit |
 | `read_bytes` | `path, limit` | ไบต์แรกสูงสุด `limit` ของไฟล์ ส่งเป็น binary สำหรับ Preview |
-| `choose_paths` | `folders` | เปิดตัวเลือกไฟล์/โฟลเดอร์ของ GTK ผลส่งกลับเป็น event `open-paths` |
+| `choose_paths` | `folders, lang` | เปิดตัวเลือกไฟล์/โฟลเดอร์ของ GTK ผลส่งกลับเป็น event `open-paths` |
 | `open_external` | `path, reveal` | เปิดด้วยแอปปกติ หรือเปิดโฟลเดอร์ที่เก็บไฟล์ |
 | `folder_search` | `session, needle, regex, caseSensitive` | ค้นข้อความในไฟล์ของ session โฟลเดอร์ คืนจำนวนที่พบ แล้ว `folder_listing` ที่ `foundOnly` จะแสดงเฉพาะไฟล์ที่พบ |
 | `sync_plan` | `session, from, deleteExtra` | `SyncPlan` (`create`, `overwrite`, `delete`, `unreadable`) |
 | `git_info` | `path` | root, พาธสัมพัทธ์, branch และรายการ ref/commit |
 | `git_snapshot` | `path, reference` | ดึงพาธ ณ revision ไปไว้ใน temp แล้วคืนพาธนั้น |
 | `launch_output` | ไม่มี | ค่า `--output` ของ 3-way merge |
+| `system_locale` | ไม่มี | locale ของ session เช่น `th_TH.UTF-8` ใช้เลือกภาษาเมื่อตั้งเป็น "ตามระบบ" |
 | `file_stamps` | `paths` | เวลาแก้ไขของแต่ละไฟล์ (`""` ถ้าไม่มี) ใช้ตรวจว่าไฟล์ที่เปิดอยู่ถูกแก้จากที่อื่น |
 | `save_text` | `path, text, expected` | บันทึกแบบ atomic แล้วคืน `stamp` ใหม่ ถ้า `expected` ไม่ตรงกับไฟล์บนดิสก์จะคืนข้อผิดพลาดที่ขึ้นต้นด้วย `CONFLICT:` |
 
