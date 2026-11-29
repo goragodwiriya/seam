@@ -72,6 +72,7 @@ Types are in [src/protocol.ts](../src/protocol.ts) and handlers in [src-tauri/sr
 | `read_window` | `session, start, count, byteOffset` | Rows `[start, end)` for both sides |
 | `jump_diff` | `session, row, forward, inclusive` | The next or previous change, or `null` |
 | `folder_listing` | `session, start, count, statuses, collapsed, query, foundOnly` | Visible rows and their total |
+| `folder_neighbour` | `session, path, forward, statuses` | The next or previous differing file after `path` in tree order, or `null` |
 | `folder_search` | `session, needle, regex, caseSensitive` | Number of files whose contents match |
 | `sync_plan` | `session, from, deleteExtra` | Entries to create, overwrite and delete |
 | `validate_exclusions` | `patterns` | Validates exclusion globs |
@@ -90,5 +91,6 @@ Types are in [src/protocol.ts](../src/protocol.ts) and handlers in [src-tauri/sr
 ## Desktop integration
 
 - **Single instance.** The first process listens on `$XDG_RUNTIME_DIR/seam-<uid>.sock`. Later launches send their paths there and exit, and the running window opens them in a new tab. Three-way merges with `--output` always run in their own process, so `git mergetool` waits for them.
-- **File managers.** `integration/` holds Nemo actions, a Nautilus extension and `seam-select`, which remembers the first item for "Compare with …". The Debian package installs them system-wide; `install-user.py` installs them for one user.
+- **File managers.** `integration/` holds Nemo actions, a Nautilus extension and `seam-select`, which remembers the first item for "Compare with …". The Debian package installs them system-wide; `install-user.py` installs them for one user, together with a menu entry and the icon so docks match the `seam` window class.
+- **Window size.** The size and maximised state are written to `window` in the app config folder when the window closes, and applied before it is first shown.
 - **Git snapshots** are written under `$TMPDIR/seam-git-<uid>` and removed after a day.
