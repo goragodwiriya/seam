@@ -990,59 +990,70 @@ export default function MergeEditor(props: Props) {
           });
   return (
     <div className="workspace merge">
-      <div className="merge-heads">
-        {sides.map((side) => (
-          <div className={"merge-head " + side} key={side}>
-            <span
-              className={"merge-path" + (docs?.[side].dirty ? " dirty" : "")}
-              title={props.paths[side]}
-            >
-              <bdi>
-                {docs?.[side].dirty ? "● " : ""}
-                {props.labels?.[side] ?? props.paths[side]}
-              </bdi>
-            </span>
-            {props.readOnly?.[side] && <span className="merge-badge">{t("read-only")}</span>}
-            {docs?.[side].deleted && (
-              <span
-                className="merge-badge deleted"
-                title={t("Deleted by another program. Saving creates the file again.")}
-              >
-                {t("deleted on disk")}
-              </span>
-            )}
-            {docs?.[side].missing && (
-              <span
-                className="merge-new"
-                title={t("This file does not exist yet. Saving creates it.")}
-              >
-                {t("new file")}
-              </span>
-            )}
+      <div className="merge-heads toolbar">
+        {sides.map((side) => {
+          const to = other(side);
+          const dirty = !!docs?.[side].dirty;
+          const items = [
+            <span className="merge-badges" key="badges">
+              {props.labels?.[side] && (
+                <span className="merge-badge label" title={props.labels[side]}>
+                  {props.labels[side]}
+                </span>
+              )}
+              {props.readOnly?.[side] && <span className="merge-badge">{t("read-only")}</span>}
+              {docs?.[side].deleted && (
+                <span
+                  className="merge-badge deleted"
+                  title={t("Deleted by another program. Saving creates the file again.")}
+                >
+                  {t("deleted on disk")}
+                </span>
+              )}
+              {docs?.[side].missing && (
+                <span
+                  className="merge-new"
+                  title={t("This file does not exist yet. Saving creates it.")}
+                >
+                  {t("new file")}
+                </span>
+              )}
+            </span>,
             <button
-              className="square"
-              disabled={!docs?.[side].dirty || !!props.readOnly?.[side]}
+              key="save"
+              className={"square" + (dirty ? " dirty" : "")}
+              disabled={!dirty || !!props.readOnly?.[side]}
               title={t("Save the {side} file (Ctrl+S)", { side: sideName[side] })}
+              aria-label={t("Save the {side} file (Ctrl+S)", { side: sideName[side] })}
               onClick={() => void save(side)}
             >
               <Save size={15} />
-            </button>
-            {[false, true].map((forward) => {
-              const to = other(side);
-              const back = !forward;
+            </button>,
+            <button
+              key="all"
+              className="square"
+              disabled={!count || !!props.readOnly?.[to]}
+              title={t("Replace all differences in {side}", { side: sideName[to] })}
+              aria-label={t("Replace all differences in {side}", { side: sideName[to] })}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pushAll(to)}
+            >
+              {side === "left" ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
+            </button>,
+            ...[false, true].map((forward) => {
               const Icon =
                 side === "left"
-                  ? back
-                    ? ArrowUpRight
-                    : ArrowDownRight
-                  : back
-                    ? ArrowUpLeft
-                    : ArrowDownLeft;
-              const label = back
-                ? t("Replace the {side} block, then go to the previous difference", {
+                  ? forward
+                    ? ArrowDownRight
+                    : ArrowUpRight
+                  : forward
+                    ? ArrowDownLeft
+                    : ArrowUpLeft;
+              const label = forward
+                ? t("Replace the {side} block, then go to the next difference", {
                     side: sideName[to],
                   })
-                : t("Replace the {side} block, then go to the next difference", {
+                : t("Replace the {side} block, then go to the previous difference", {
                     side: sideName[to],
                   });
               return (
@@ -1058,19 +1069,15 @@ export default function MergeEditor(props: Props) {
                   <Icon size={15} />
                 </button>
               );
-            })}
-            <button
-              className="square"
-              disabled={!count || !!props.readOnly?.[other(side)]}
-              title={t("Replace all differences in {side}", { side: sideName[other(side)] })}
-              aria-label={t("Replace all differences in {side}", { side: sideName[other(side)] })}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pushAll(other(side))}
-            >
-              {side === "left" ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
-            </button>
-          </div>
-        ))}
+            }),
+          ];
+          // Mirrored, so the buttons that move to the next block sit next to the middle.
+          return (
+            <div className={"merge-group " + side} key={side}>
+              {side === "left" ? items : items.reverse()}
+            </div>
+          );
+        })}
         <div
           className="merge-nav"
           title={count ? plural(count, "{n} difference", "{n} differences") : t("No differences")}
@@ -1096,7 +1103,7 @@ export default function MergeEditor(props: Props) {
       {note && <div className="merge-note-row">{note}</div>}
       {ready && diffed && count === 0 && (
         <div className="merge-same-row" role="status">
-          <CircleCheck size={15} />
+          <CircleCheck size={16} />
           <span>
             {(() => {
               const o = props.options;
@@ -1119,11 +1126,6 @@ export default function MergeEditor(props: Props) {
                 : same;
             })()}
           </span>
-          {props.hasNeighbours && (
-            <button className="outline" onClick={() => void finish(true)}>
-              {t("Next file")}
-            </button>
-          )}
         </div>
       )}
       {sides.some((side) => changed[side]) && (

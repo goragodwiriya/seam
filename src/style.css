@@ -334,7 +334,8 @@ button.filled:hover:not(:disabled) {
 .workbar {
   height: 41px;
   padding: 0 12px;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 16px;
   border-bottom: 1px solid var(--border);
   background: var(--bar);
 }
@@ -902,14 +903,6 @@ footer {
   min-width: 0;
   padding: 3px 6px 3px 10px;
 }
-.merge-head.left {
-  grid-column: 1;
-  grid-row: 1;
-}
-.merge-head.right {
-  grid-column: 3;
-  grid-row: 1;
-}
 .merge-path {
   flex: 1;
   min-width: 0;
@@ -1371,20 +1364,61 @@ main.compact .actions {
   width: 26px;
   height: 26px;
 }
+/* The files match: a solid bar that cannot be missed. */
 .merge-same-row {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 4px 12px;
-  font-size: 12px;
-  color: var(--green);
-  background: color-mix(in srgb, var(--green) 10%, var(--bar));
-  border-bottom: 1px solid var(--border);
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: #1d4ed8;
 }
-.merge-same-row .outline {
-  margin-left: auto;
-  padding: 2px 10px;
-  font-size: 12px;
+/* All edit-view buttons in one group in the middle, mirrored per side. */
+.merge-heads.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 8px;
+}
+.merge-heads.toolbar .merge-nav {
+  padding: 0 6px;
+  border-inline: 1px solid var(--border);
+}
+.merge-group {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.merge-group.right {
+  justify-content: flex-start;
+}
+.merge-group .square {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.merge-group .square.dirty:not(:disabled) {
+  color: #fff;
+  background: var(--accent);
+}
+.merge-badges {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  margin-inline: 6px;
+}
+.merge-badge.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40ch;
 }
 .merge-note-row {
   padding: 3px 12px;

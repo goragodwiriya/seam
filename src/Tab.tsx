@@ -67,7 +67,6 @@ export interface TabInfo {
   view: View;
   editing: boolean;
   selected: number;
-  showPaths: boolean;
   three: boolean;
   /** An open file was deleted by another program. */
   deleted: boolean;
@@ -79,7 +78,6 @@ export interface TabCommands {
   folder: () => FolderHandle | undefined;
   setView: (view: View) => void;
   toggleOptions: () => void;
-  togglePaths: () => void;
   swap: () => void;
   refresh: () => void;
   /** Reloads open files from disk, or rescans folders. */
@@ -127,13 +125,6 @@ export default function Tab(props: Props) {
     const v = saved<string>("view", "edit");
     return v === "split" || v === "inline" ? v : "edit";
   });
-  const [showPaths, setShowPaths] = useState(() => saved("showPaths", false));
-  function togglePaths() {
-    setShowPaths((v) => {
-      save("showPaths", !v);
-      return !v;
-    });
-  }
   /** The pair cannot be read as text: show the preview instead. */
   const [binary, setBinary] = useState(false);
   const [folderStatus, setFolderStatus] = useState({ selected: 0, text: "" });
@@ -262,7 +253,6 @@ export default function Tab(props: Props) {
       view: previewing ? "preview" : view,
       editing,
       selected: folderStatus.selected,
-      showPaths,
       three: !!extras.three,
       deleted,
       labels: extras.labels,
@@ -407,7 +397,6 @@ export default function Tab(props: Props) {
     folder: () => (folders ? folderHandle.current : undefined),
     setView: chooseView,
     toggleOptions: () => setMenu((m) => !m),
-    togglePaths,
     swap: () => accept({ left: paths.right, right: paths.left }, filePair),
     refresh: () =>
       folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1),
@@ -463,7 +452,7 @@ export default function Tab(props: Props) {
             )}
           </div>
         )}
-        {(!loaded || showPaths) && (
+        {!merging && (
           <div className={"file-pair" + (folders ? " folders" : "")}>
             {sides.map((side) => {
               const Icon = side === "left" ? FileMinus2 : FilePlus2;
@@ -477,9 +466,7 @@ export default function Tab(props: Props) {
                     <span className="side-icon">
                       <Icon size={16} />
                     </span>
-                    <h2>
-                      {sideName[side]} {noun}
-                    </h2>
+                    <h2>{t(side + " " + noun)}</h2>
                     {info && (
                       <span className="file-meta">
                         {bytes(info.bytes)} · {info.lines.toLocaleString()} lines
@@ -720,13 +707,13 @@ export default function Tab(props: Props) {
               </h2>
               <p>
                 {t("Drop a pair here, or choose the {which}.", {
-                  which: t((paths.left ? "modified" : "original") + " " + noun),
+                  which: t((paths.left ? "right" : "left") + " " + noun),
                 })}
               </p>
               <button className="filled" onClick={() => void browse(paths.left ? "right" : "left")}>
                 <Plus />
                 {t("Open {which}", {
-                  which: t((paths.left ? "modified" : "original") + " " + noun),
+                  which: t((paths.left ? "right" : "left") + " " + noun),
                 })}
                 <ArrowUpRight size={14} />
               </button>

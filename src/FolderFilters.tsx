@@ -6,8 +6,8 @@ import { api, type FolderStatus } from "./protocol";
 const statusKeys: Record<FolderStatus, string> = {
   same: "Identical",
   modified: "Changed",
-  leftOnly: "Original only",
-  rightOnly: "Modified only",
+  leftOnly: "Left only",
+  rightOnly: "Right only",
   typeChanged: "Type changed",
   error: "Unreadable",
 };

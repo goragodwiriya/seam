@@ -56,7 +56,7 @@ seam docs/demo/merge/local.js docs/demo/merge/base.js docs/demo/merge/remote.js
 - **File → Open files…** (Ctrl+O), drag two files onto the window, or right-click them in the file manager.
 - **View** switches between *Edit* (editable, files up to 32 MiB), *Split* and *Inline* (read-only, any size) and *Preview*. Images and other binary files open in Preview automatically.
 - **F7 / Shift+F7** (or Alt+↓ / Alt+↑) jump between differences. **Alt+→ / Alt+←** copy the block at the cursor to the other side.
-- The arrow buttons beside each path replace the block on the other side and move to the previous or next difference; the double arrow replaces every difference. Past the last difference of a file opened from a folder comparison, Seam offers to save and then opens the next file that differs.
+- The toolbar in the middle holds every button: each side has Save, then arrows that copy the current block (the one at the cursor, marked with a bar) to the other side and move to the previous or next difference; the double arrow replaces every difference. Past the last difference of a file opened from a folder comparison, Seam offers to save and then opens the next file that differs.
 - **Ctrl+F / Ctrl+H** open find and replace, **Ctrl+S** saves the focused side, and **Ctrl+Shift+S** saves both.
 - **View → Diff options…** can ignore whitespace, case, carriage returns, blank lines, or lines that match a regex.
 - **File → Export patch…** writes a unified diff that works with `patch` and `git apply`.
@@ -65,7 +65,7 @@ seam docs/demo/merge/local.js docs/demo/merge/base.js docs/demo/merge/remote.js
 ### Folders
 
 - **File → Open folders…** (Ctrl+Shift+O). Entries are matched by relative path. Click a file to open it in a new tab. A file that exists on only one side opens against an empty file, so you can copy it across right away.
-- **Folder → Show** chooses which statuses are listed (Identical, Changed, Original only, …).
+- **Folder → Show** chooses which statuses are listed (Identical, Changed, Left only, …).
 - To act on entries, select rows (Ctrl/Shift-click, or Ctrl+A) and use the **Folder** menu or the right-click menu. You can copy to either side, move to the Trash, open with the default application, show in the file manager, or compare with Git.
 - **Folder → Sync …** shows a plan (new, overwritten and deleted entries) before it writes anything.
 - **Ctrl+F** filters names, and **Ctrl+Shift+F** searches file contents (plain text or regex).

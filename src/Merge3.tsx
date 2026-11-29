@@ -477,7 +477,7 @@ export default function Merge3(props: {
     return () => window.removeEventListener("keydown", handle, true);
   }, []);
 
-  /** "Copy block to Modified" takes Local at the cursor, "to Original" takes Remote. */
+  /** "Copy block to right" takes Local at the cursor, "to left" takes Remote. */
   const take = (side: "left" | "right") => {
     const line = editors.current.middle?.getPosition()?.lineNumber ?? 0;
     const i = blocks.current[side].findIndex((c) =>

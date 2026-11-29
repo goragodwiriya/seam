@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { homeDir } from "@tauri-apps/api/path";
 import { listen } from "@tauri-apps/api/event";
 import { FileDiff, Folder, Plus, X } from "lucide-react";
 import { api, type Paths, type Side, type Theme } from "./protocol";
@@ -20,7 +21,7 @@ import Tab, {
   type TabRequest,
   type TabRequestBody,
 } from "./Tab";
-import { basename, empty, native, save, saved } from "./util";
+import { basename, empty, native, parentOf, save, saved } from "./util";
 
 type Recent = [string, string];
 interface TabState extends TabInfo {
@@ -37,7 +38,6 @@ const blank = (id: number, request?: TabRequest): TabState => ({
   view: "edit",
   editing: false,
   selected: 0,
-  showPaths: false,
   three: false,
   deleted: false,
 });
@@ -45,19 +45,9 @@ const sameInfo = (x: TabInfo, i: TabInfo) =>
   x.paths.left === i.paths.left &&
   x.paths.right === i.paths.right &&
   x.labels?.left === i.labels?.left &&
-  (
-    [
-      "dirty",
-      "folder",
-      "kind",
-      "view",
-      "editing",
-      "selected",
-      "showPaths",
-      "three",
-      "deleted",
-    ] as const
-  ).every((k) => x[k] === i[k]);
+  (["dirty", "folder", "kind", "view", "editing", "selected", "three", "deleted"] as const).every(
+    (k) => x[k] === i[k],
+  );
 function title(paths: Paths, x?: { three: boolean; labels?: Partial<Record<Side, string>> }) {
   if (x?.three) return t("Merge {name}", { name: basename(paths.right) });
   if (x?.labels?.left) return basename(paths.right) + " ↔ " + x.labels.left.split(" · ")[0];
@@ -278,7 +268,6 @@ export default function App() {
         void getCurrentWindow()
           .close()
           .catch(() => {});
-      else if (key === "l") cmd?.togglePaths();
       else if (key === "s" && e.shiftKey) cmd?.merge()?.saveAll();
       else if (key === "f" && tab?.kind === "folder")
         e.shiftKey ? cmd?.folder()?.search() : cmd?.folder()?.filter();
@@ -316,6 +305,34 @@ export default function App() {
     save("theme", x);
   };
   const tab = tabs.find((x) => x.id === active);
+  // The window title names what the visible tab compares, then where it lives.
+  const [home, setHome] = useState("");
+  useEffect(() => {
+    if (native)
+      void homeDir()
+        .then((h) => setHome(h.replace(/\/+$/, "")))
+        .catch(() => {});
+  }, []);
+  const windowTitle = (() => {
+    if (!tab || (!tab.paths.left && !tab.paths.right)) return "Seam";
+    const short = (p: string) =>
+      home && (p === home || p.startsWith(home + "/")) ? "~" + p.slice(home.length) : p;
+    const where = [
+      ...new Set(
+        (tab.labels?.left ? [tab.paths.right] : [tab.paths.left, tab.paths.right])
+          .filter(Boolean)
+          .map((p) => short(parentOf(p) || p)),
+      ),
+    ].join(" ↔ ");
+    return (tab.dirty ? "● " : "") + title(tab.paths, tab) + " — " + where + " — Seam";
+  })();
+  useEffect(() => {
+    if (native)
+      void getCurrentWindow()
+        .setTitle(windowTitle)
+        .catch(() => {});
+    else document.title = windowTitle;
+  }, [windowTitle]);
   const cmd = () => commands.current[active];
   const merge = () => cmd()?.merge();
   const folder = () => cmd()?.folder();
@@ -358,12 +375,12 @@ export default function App() {
         "-",
         { label: t("Save"), shortcut: "Ctrl+S", disabled: !editing, run: () => merge()?.save() },
         {
-          label: t("Save Original"),
+          label: t("Save left"),
           disabled: !editing || !!tab?.three,
           run: () => merge()?.save("left"),
         },
         {
-          label: t("Save Modified"),
+          label: t("Save right"),
           disabled: !editing || !!tab?.three,
           run: () => merge()?.save("right"),
         },
@@ -449,12 +466,6 @@ export default function App() {
         "-",
         { label: t("Diff options…"), disabled: isFolder, run: () => cmd()?.toggleOptions() },
         {
-          label: t("Path bar"),
-          shortcut: "Ctrl+L",
-          checked: !!tab?.showPaths,
-          run: () => cmd()?.togglePaths(),
-        },
-        {
           label: t("Swap sides"),
           disabled: tab?.kind === "empty" || !!tab?.three,
           run: () => cmd()?.swap(),
@@ -493,34 +504,34 @@ export default function App() {
         },
         "-",
         {
-          label: tab?.three ? t("Take Local block") : t("Copy block to Modified"),
+          label: tab?.three ? t("Take Local block") : t("Copy block to right"),
           shortcut: "Alt+→",
           disabled: !editing,
           run: () => merge()?.push("right"),
         },
         {
-          label: tab?.three ? t("Take Remote block") : t("Copy block to Original"),
+          label: tab?.three ? t("Take Remote block") : t("Copy block to left"),
           shortcut: "Alt+←",
           disabled: !editing,
           run: () => merge()?.push("left"),
         },
         {
-          label: t("Replace Modified block, then next"),
+          label: t("Copy block to right, then next"),
           disabled: !editing || !!tab?.three,
           run: () => merge()?.step?.("right", true),
         },
         {
-          label: t("Replace Original block, then next"),
+          label: t("Copy block to left, then next"),
           disabled: !editing || !!tab?.three,
           run: () => merge()?.step?.("left", true),
         },
         {
-          label: t("Replace all in Modified"),
+          label: t("Copy all to right"),
           disabled: !editing || !!tab?.three,
           run: () => merge()?.pushAll?.("right"),
         },
         {
-          label: t("Replace all in Original"),
+          label: t("Copy all to left"),
           disabled: !editing || !!tab?.three,
           run: () => merge()?.pushAll?.("left"),
         },
@@ -546,23 +557,23 @@ export default function App() {
       label: t("Folder"),
       items: [
         {
-          label: t("Copy selection to Modified"),
+          label: t("Copy selection to right"),
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.copy("left"),
         },
         {
-          label: t("Copy selection to Original"),
+          label: t("Copy selection to left"),
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.copy("right"),
         },
         {
-          label: t("Delete selection in Original…"),
+          label: t("Delete selection on left…"),
           danger: true,
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.remove("left"),
         },
         {
-          label: t("Delete selection in Modified…"),
+          label: t("Delete selection on right…"),
           danger: true,
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.remove("right"),
@@ -604,12 +615,12 @@ export default function App() {
         },
         "-",
         {
-          label: t("Sync Original → Modified…"),
+          label: t("Sync left → right…"),
           disabled: !isFolder,
           run: () => folder()?.sync("left"),
         },
         {
-          label: t("Sync Modified → Original…"),
+          label: t("Sync right → left…"),
           disabled: !isFolder,
           run: () => folder()?.sync("right"),
         },

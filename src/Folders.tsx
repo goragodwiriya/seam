@@ -825,12 +825,12 @@ export default function Folders({
               </th>
             </tr>
             <tr>
-              {["Original", "Modified"].flatMap((side) =>
+              {["left", "right"].flatMap((side) =>
                 ["Name", "Size", "Last modified"].map((label) => (
                   <th
                     key={side + label}
                     scope="col"
-                    className={side === "Modified" && label === "Name" ? "side-start" : undefined}
+                    className={side === "right" && label === "Name" ? "side-start" : undefined}
                   >
                     {t(label)}
                   </th>

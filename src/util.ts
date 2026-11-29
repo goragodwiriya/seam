@@ -48,10 +48,10 @@ export async function startingPath(path: string, directory: boolean) {
 /** Side names in the current interface language. */
 export const sideName = {
   get left() {
-    return t("Original");
+    return t("Left");
   },
   get right() {
-    return t("Modified");
+    return t("Right");
   },
 };
 export const empty: Paths = { left: "", right: "" };
