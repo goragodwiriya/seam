@@ -599,7 +599,9 @@ export default function Tab(props: Props) {
                 autoMerge={!!extras.three!.output}
                 onDirty={markDirty}
                 onStats={setMergeStats}
-                onCursor={cursorText}
+                onCursor={(pane, n, c) =>
+                  setCursor(t("{side} · Ln {line}, Col {col}", { side: pane, line: n, col: c }))
+                }
                 handle={mergeHandle}
               />
             </Suspense>

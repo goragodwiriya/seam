@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { message } from "@tauri-apps/plugin-dialog";
 import { ChevronDown, ChevronUp, Save } from "lucide-react";
 import { language, monaco, themeName } from "./monaco";
-import { api, type DiffOptions, type Side } from "./protocol";
+import { api, type DiffOptions } from "./protocol";
 import { computeChunks, lineEdit, mapLine, type Chunk } from "./merge";
 import type { MergeHandle, MergeStats } from "./MergeEditor";
 import type { Prefs } from "./prefs";
@@ -81,7 +81,8 @@ export default function Merge3(props: {
   autoMerge: boolean;
   onDirty: (dirty: boolean) => void;
   onStats: (stats: MergeStats | undefined) => void;
-  onCursor: (side: Side, line: number, column: number) => void;
+  /** Cursor moves, with the pane's display name (Local, Result or Remote). */
+  onCursor: (pane: string, line: number, column: number) => void;
   handle: React.MutableRefObject<MergeHandle | undefined>;
 }) {
   const current = useRef(props);
@@ -363,7 +364,7 @@ export default function Merge3(props: {
             ed,
             ed.onDidChangeCursorPosition((e) =>
               current.current.onCursor(
-                pane === "middle" ? "right" : (pane as Side),
+                t(pane === "middle" ? "Result" : pane === "left" ? "Local" : "Remote"),
                 e.position.lineNumber,
                 e.position.column,
               ),
