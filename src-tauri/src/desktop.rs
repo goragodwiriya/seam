@@ -1,0 +1,250 @@
+use gtk::{prelude::*, FileChooserAction, FileChooserDialog, ResponseType};
+use std::{
+    io::{Read, Write},
+    os::unix::net::{UnixListener, UnixStream},
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::Duration,
+};
+use tauri::{App, AppHandle, Emitter, Manager, State};
+
+pub struct Launch {
+    paths: Mutex<Vec<String>>,
+    pick_second: bool,
+    listener: Mutex<Option<UnixListener>>,
+}
+
+fn socket_path() -> PathBuf {
+    // SAFETY: getuid has no preconditions.
+    let name = format!("seam-{}.sock", unsafe { libc::getuid() });
+    let preferred = std::env::var_os("XDG_RUNTIME_DIR").map(|dir| PathBuf::from(dir).join(&name));
+    // Unix socket paths are limited to 108 bytes; fall back to /tmp for long runtime dirs.
+    preferred
+        .filter(|p| p.as_os_str().len() < 100)
+        .unwrap_or_else(|| PathBuf::from("/tmp").join(name))
+}
+
+/// Request wire format: a "1" or "0" pick-second flag, then each path, all NUL-terminated.
+fn encode(pick_second: bool, paths: &[String]) -> Vec<u8> {
+    let mut out = vec![if pick_second { b'1' } else { b'0' }, 0];
+    for p in paths {
+        out.extend_from_slice(p.as_bytes());
+        out.push(0);
+    }
+    out
+}
+fn decode(data: &[u8]) -> Option<(bool, Vec<String>)> {
+    let mut parts = data.split(|b| *b == 0);
+    let flag = parts.next()? == b"1";
+    let paths = parts
+        .filter(|p| !p.is_empty())
+        .map(|p| String::from_utf8_lossy(p).into_owned())
+        .collect();
+    Some((flag, paths))
+}
+
+impl Launch {
+    /// Hands the request to a running Seam and returns `None`, or becomes the
+    /// running instance. `SEAM_NEW_INSTANCE=1` always starts a separate one.
+    pub fn claim() -> Option<Self> {
+        let mut launch = Self::from_args();
+        if std::env::var_os("SEAM_NEW_INSTANCE").is_some() {
+            return Some(launch);
+        }
+        let path = socket_path();
+        if let Ok(mut stream) = UnixStream::connect(&path) {
+            let paths = launch.paths.lock().map(|p| p.clone()).unwrap_or_default();
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            let sent = stream
+                .write_all(&encode(launch.pick_second, &paths))
+                .and_then(|_| stream.shutdown(std::net::Shutdown::Write));
+            let mut ack = [0u8; 1];
+            if sent.is_ok() && stream.read_exact(&mut ack).is_ok() {
+                return None;
+            }
+        }
+        // No live instance answered: the socket is stale or absent.
+        let _ = std::fs::remove_file(&path);
+        launch.listener = Mutex::new(UnixListener::bind(&path).ok());
+        Some(launch)
+    }
+    fn from_args() -> Self {
+        let mut args = std::env::args_os().skip(1).peekable();
+        let context = args.peek().is_some_and(|arg| arg == "--context-uris");
+        if context || args.peek().is_some_and(|arg| arg == "--") {
+            args.next();
+        }
+        let paths: Vec<_> = args
+            .take(2)
+            .filter_map(|arg| {
+                let path = if context {
+                    gtk::gio::File::for_uri(arg.to_str()?).path()?
+                } else {
+                    std::path::absolute(arg).ok()?
+                };
+                Some(path.to_string_lossy().into_owned())
+            })
+            .collect();
+        Self {
+            pick_second: context && paths.len() == 1,
+            paths: Mutex::new(paths),
+            listener: Mutex::new(None),
+        }
+    }
+}
+#[tauri::command]
+pub fn launch_paths(state: State<'_, Launch>) -> Result<Vec<String>, String> {
+    state
+        .paths
+        .lock()
+        .map(|p| p.clone())
+        .map_err(|e| e.to_string())
+}
+#[tauri::command]
+pub async fn is_folder(path: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::metadata(&path)
+            .map(|m| m.is_dir())
+            .map_err(|e| format!("{path}: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+fn choose(app: &AppHandle, parent: &gtk::ApplicationWindow, folders: bool, first: Option<PathBuf>) {
+    let noun = if folders { "folders" } else { "files" };
+    let title = if first.is_some() {
+        format!(
+            "Choose the other {}",
+            if folders { "folder" } else { "file" }
+        )
+    } else {
+        format!("Select one or two {noun}")
+    };
+    let dialog = FileChooserDialog::with_buttons(
+        Some(&title),
+        Some(parent),
+        if folders {
+            FileChooserAction::SelectFolder
+        } else {
+            FileChooserAction::Open
+        },
+        &[
+            ("Cancel", ResponseType::Cancel),
+            ("Select", ResponseType::Accept),
+        ],
+    );
+    dialog.set_modal(true);
+    dialog.set_select_multiple(first.is_none());
+    if let Some(dir) = first.as_deref().and_then(Path::parent) {
+        dialog.set_current_folder(dir);
+    }
+    let app = app.clone();
+    dialog.connect_response(move |dialog, response| {
+        if response == ResponseType::Accept {
+            let mut paths: Vec<_> = first.iter().cloned().collect();
+            paths.extend(dialog.filenames());
+            if paths.len() > 2 {
+                dialog.set_title("Select at most two items");
+                return;
+            }
+            let selected: Vec<String> = paths
+                .into_iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect();
+            let _ = app.emit("open-paths", selected);
+        }
+        dialog.close();
+    });
+    dialog.show();
+}
+
+pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or("Missing main window")?;
+    let parent = window.gtk_window()?;
+    let container = window.default_vbox()?;
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    bar.set_widget_name("seam-open-bar");
+    let brand = gtk::Label::new(Some("Seam"));
+    brand.set_widget_name("seam-brand");
+    let css = gtk::CssProvider::new();
+    css.load_from_data(b"#seam-open-bar {padding: 7px 20px;} #seam-brand {background-color:#ab4727; color:white; font-weight:bold; border-radius:6px; padding:4px 10px;}")?;
+    bar.style_context()
+        .add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    brand
+        .style_context()
+        .add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    bar.pack_start(&brand, false, false, 4);
+    for (label, folders) in [("Open files…", false), ("Open folders…", true)] {
+        let button = gtk::Button::with_label(label);
+        let app = app.handle().clone();
+        let window = parent.clone();
+        button.connect_clicked(move |_| choose(&app, &window, folders, None));
+        bar.pack_start(&button, false, false, 0);
+    }
+    container.pack_start(&bar, false, false, 0);
+    container.reorder_child(&bar, 0);
+    bar.show_all();
+    let state = app.state::<Launch>();
+    if let Some(listener) = state.listener.lock().ok().and_then(|mut l| l.take()) {
+        let handle = app.handle().clone();
+        std::thread::spawn(move || serve(listener, handle));
+    }
+    if state.pick_second {
+        let first = state.paths.lock().unwrap().first().map(PathBuf::from);
+        if let Some(path) = first {
+            let app = app.handle().clone();
+            gtk::glib::idle_add_local_once(move || {
+                choose(&app, &parent, path.is_dir(), Some(path))
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Receives paths from later launches (file manager actions, the terminal) and
+/// opens them as a new tab in this window.
+fn serve(listener: UnixListener, app: AppHandle) {
+    for stream in listener.incoming() {
+        let Ok(mut stream) = stream else { continue };
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        let mut data = Vec::new();
+        if stream.read_to_end(&mut data).is_err() {
+            continue;
+        }
+        let Some((pick_second, paths)) = decode(&data) else { continue };
+        let _ = stream.write_all(b"k");
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let Some(window) = handle.get_webview_window("main") else { return };
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+            if let Ok(gtk_window) = window.gtk_window() {
+                gtk_window.present();
+                if pick_second {
+                    if let Some(first) = paths.first() {
+                        let first = PathBuf::from(first);
+                        choose(&handle, &gtk_window, first.is_dir(), Some(first));
+                        return;
+                    }
+                }
+            }
+            if !paths.is_empty() {
+                let _ = handle.emit("open-paths", paths);
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn request_round_trip() {
+        let paths = vec!["/a b/ไฟล์.txt".to_string(), "/c".to_string()];
+        assert_eq!(decode(&encode(true, &paths)), Some((true, paths)));
+        assert_eq!(decode(&encode(false, &[])), Some((false, vec![])));
+    }
+}

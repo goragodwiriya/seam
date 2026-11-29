@@ -1,0 +1,164 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type Side = "left" | "right";
+export type Paths = Record<Side, string>;
+export type Theme = "system" | "light" | "dark" | "monokai";
+export interface DiffOptions {
+  whitespace: "exact" | "trim" | "ignore";
+  ignoreCase: boolean;
+  ignoreCr: boolean;
+  excludeRegex: string;
+}
+export const defaults: DiffOptions = {
+  whitespace: "exact",
+  ignoreCase: false,
+  ignoreCr: false,
+  excludeRegex: "",
+};
+export interface FileInfo {
+  path: string;
+  bytes: number;
+  lines: number;
+  encoding: string;
+  lineEnding: string;
+  shebang: string;
+}
+export interface Summary {
+  session: number;
+  left: FileInfo;
+  right: FileInfo;
+  rows: number;
+  additions: number;
+  deletions: number;
+  changes: number;
+  overview: number[];
+}
+export interface Line {
+  number: number;
+  row: number;
+  text: string;
+  changed: boolean;
+  clipped: boolean;
+}
+export interface DiffWindow {
+  byteOffset: number;
+  maxLineBytes: number;
+  start: number;
+  end: number;
+  left: Line[];
+  right: Line[];
+}
+export interface Hunk {
+  byteOffset: number;
+  index: number;
+  row: number;
+  oldStart: number;
+  newStart: number;
+  deletions: number;
+  additions: number;
+}
+export interface FolderSummary {
+  excluded: number;
+  session: number;
+  total: number;
+  differences: number;
+  errors: number;
+}
+export interface FolderEntry {
+  id: number;
+  path: string;
+  status:
+    | "same"
+    | "modified"
+    | "leftOnly"
+    | "rightOnly"
+    | "typeChanged"
+    | "error";
+  left: FolderSide | null;
+  right: FolderSide | null;
+  expandable: boolean;
+  kind: string;
+  detail: string | null;
+  canOpen: boolean;
+}
+export interface FolderSide {
+  kind: string;
+  size: number | null;
+  modifiedMs: number | null;
+}
+export type FolderStatus = FolderEntry["status"];
+export interface FolderListing {
+  rows: FolderEntry[];
+  total: number;
+}
+export type Comparison =
+  | { kind: "file"; summary: Summary }
+  | { kind: "folder"; summary: FolderSummary };
+interface ComputeRequest {
+  /** Tab id; each tab keeps its own comparison session. */
+  slot: number;
+  excludePatterns: string[];
+  pathA: string;
+  pathB: string;
+  options: DiffOptions;
+}
+interface WindowRequest {
+  byteOffset: number;
+  session: number;
+  start: number;
+  count: number;
+}
+interface JumpRequest {
+  session: number;
+  row: number;
+  forward: boolean;
+  inclusive: boolean;
+}
+
+export interface TextFile {
+  path: string;
+  text: string;
+  crlf: boolean;
+  /** The file does not exist yet; it opens empty and is created on save. */
+  missing: boolean;
+  stamp: string;
+}
+export interface Report {
+  done: number;
+  failed: [string, string][];
+}
+
+export const api = {
+  readText: (path: string) => invoke<TextFile>("read_text", { path }),
+  /** Resolves to the new modification stamp. Rejects with "CONFLICT:…" when the file changed on disk. */
+  saveText: (path: string, text: string, expected: string | null) =>
+    invoke<string>("save_text", { path, text, expected }),
+  clear: (slot: number) => invoke<void>("clear_diff", { slot }),
+  launch: () => invoke<string[]>("launch_paths"),
+  compute: (request: ComputeRequest) =>
+    invoke<Comparison>("compare_paths", { ...request }),
+  isFolder: (path: string) => invoke<boolean>("is_folder", { path }),
+  copyEntries: (from: string, to: string, paths: string[], excludePatterns: string[]) =>
+    invoke<Report>("copy_entries", { from, to, paths, excludePatterns }),
+  /** Moves entries to the Trash, or removes them for good when `permanent`. */
+  deleteEntries: (root: string, paths: string[], permanent: boolean) =>
+    invoke<Report>("delete_entries", { root, paths, permanent }),
+  validateExclusions: (patterns: string[]) =>
+    invoke<void>("validate_exclusions", { patterns }),
+  folderListing: (
+    session: number,
+    start: number,
+    statuses: FolderStatus[],
+    collapsed: number[],
+  ) =>
+    invoke<FolderListing>("folder_listing", {
+      session,
+      start,
+      statuses,
+      collapsed,
+    }),
+  window: (request: WindowRequest) =>
+    invoke<DiffWindow>("read_window", { ...request }),
+  jump: (request: JumpRequest) =>
+    invoke<Hunk | null>("jump_diff", { ...request }),
+};
