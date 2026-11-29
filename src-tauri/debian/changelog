@@ -1,3 +1,14 @@
+seam (1.1.0) unstable; urgency=medium
+
+  * Files open on their first difference; a blue bar shows when both match.
+  * Copy-and-move and copy-all buttons in a centred toolbar, and the next
+    differing file of a folder comparison opens after the last block.
+  * Read-only path bar that opens the chooser at the shown path.
+  * Left and right wording, window title and size, user menu entry.
+  * See CHANGELOG.md in the source for details.
+
+ -- Goragod Wiriya <2264492+goragodwiriya@users.noreply.github.com>  Sun, 29 Nov 2026 21:00:00 +0700
+
 seam (1.0.0) unstable; urgency=medium
 
   * First public release. See CHANGELOG.md in the source for details.

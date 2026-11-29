@@ -1,6 +1,6 @@
 [package]
 name = "seam"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 rust-version = "1.96"
 description = "Fast desktop file and folder comparison with side-by-side editing, three-way merge and Git revisions"

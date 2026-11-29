@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-11-29
 
 - Files open on their first difference, in every view including three-way merge.
 - The edit view shows a blue bar when the two files match, including after replacing every difference, with a reminder to save.
@@ -11,6 +11,7 @@
 - The folder list drops the Status column; row colours show the status and the tooltip names it.
 - The window remembers its size and whether it was maximised.
 - `integration/install-user.py` also installs a menu entry and icon.
+- The three-way merge status bar names the pane under the cursor (Local, Result or Remote).
 
 ## 1.0.0 — 2026-11-29
 
