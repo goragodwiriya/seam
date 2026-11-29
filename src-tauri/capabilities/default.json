@@ -1,0 +1,14 @@
+{
+  "identifier": "main",
+  "description": "Native file selection, confirmations and window events",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-ask",
+    "dialog:allow-message",
+    "core:window:allow-destroy"
+  ]
+}

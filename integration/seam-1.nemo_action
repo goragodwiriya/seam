@@ -1,0 +1,11 @@
+[Nemo Action]
+Name=Compare with Seam
+Name[th]=เปรียบเทียบด้วย Seam
+Comment=Remember this item as the original for the next comparison
+Comment[th]=จำรายการนี้เป็นต้นฉบับสำหรับเปรียบเทียบ
+Exec=/usr/lib/seam/seam-select mark %U
+Quote=double
+Icon-Name=edit-find
+Selection=1
+Extensions=any;
+UriScheme=file

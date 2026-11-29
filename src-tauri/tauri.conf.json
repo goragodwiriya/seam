@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Seam",
+  "version": "0.6.0",
+  "identifier": "local.seam.diff",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Seam — File and folder comparison",
+        "width": 1240,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 550
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb"
+    ],
+    "icon": [
+      "icons/128x128.png"
+    ],
+    "category": "DeveloperTool",
+    "shortDescription": "Compare local files and folders",
+    "linux": {
+      "deb": {
+        "recommends": [
+          "python3-nautilus | nemo"
+        ],
+        "files": {
+          "/usr/share/nemo/actions/seam-1.nemo_action": "../integration/seam-1.nemo_action",
+          "/usr/share/nemo/actions/seam-2.nemo_action": "../integration/seam-2.nemo_action",
+          "/usr/share/nautilus-python/extensions/seam_compare.py": "../integration/seam_compare.py",
+          "/usr/lib/seam/seam-select": "../integration/seam-select"
+        },
+        "depends": [
+          "python3"
+        ]
+      }
+    }
+  }
+}

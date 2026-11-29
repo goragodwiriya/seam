@@ -1,0 +1,9 @@
+[Nemo Action]
+Name=Compare selected items with Seam
+Name[th]=เปรียบเทียบรายการที่เลือกด้วย Seam
+Exec=/usr/bin/seam --context-uris %U
+Quote=double
+Icon-Name=edit-find
+Selection=2
+Extensions=any;
+UriScheme=file
