@@ -8,13 +8,40 @@ export interface DiffOptions {
   ignoreCase: boolean;
   ignoreCr: boolean;
   excludeRegex: string;
+  ignoreBlankLines: boolean;
 }
 export const defaults: DiffOptions = {
   whitespace: "exact",
   ignoreCase: false,
   ignoreCr: false,
   excludeRegex: "",
+  ignoreBlankLines: false,
 };
+/** How a folder scan compares file contents. */
+export interface FolderOptions {
+  shallow: boolean;
+  ignoreEol: boolean;
+  whitespace: "exact" | "trim" | "ignore";
+  ignoreCase: boolean;
+  ignoreBlankLines: boolean;
+}
+export interface SyncPlan {
+  create: string[];
+  overwrite: string[];
+  delete: string[];
+  unreadable: string[];
+}
+export interface GitRef {
+  name: string;
+  kind: "branch" | "remote" | "tag" | "commit";
+  label: string;
+}
+export interface GitInfo {
+  root: string;
+  rel: string;
+  branch: string;
+  refs: GitRef[];
+}
 export interface FileInfo {
   path: string;
   bytes: number;
@@ -102,6 +129,7 @@ export type Comparison =
 interface ComputeRequest {
   /** Tab id; each tab keeps its own comparison session. */
   slot: number;
+  folderOptions: FolderOptions;
   excludePatterns: string[];
   pathA: string;
   pathB: string;
@@ -160,6 +188,7 @@ export const api = {
     statuses: FolderStatus[],
     collapsed: string[],
     query = "",
+    foundOnly = false,
   ) =>
     invoke<FolderListing>("folder_listing", {
       session,
@@ -168,7 +197,18 @@ export const api = {
       statuses,
       collapsed,
       query,
+      foundOnly,
     }),
+  /** Searches file contents on both sides; returns the number of matching entries. */
+  folderSearch: (session: number, needle: string, regex: boolean, caseSensitive: boolean) =>
+    invoke<number>("folder_search", { session, needle, regex, caseSensitive }),
+  syncPlan: (session: number, from: "left" | "right", deleteExtra: boolean) =>
+    invoke<SyncPlan>("sync_plan", { session, from, deleteExtra }),
+  gitInfo: (path: string) => invoke<GitInfo>("git_info", { path }),
+  /** Extracts the path at a revision into a temporary folder; returns the copy's path. */
+  gitSnapshot: (path: string, reference: string) =>
+    invoke<string>("git_snapshot", { path, reference }),
+  launchOutput: () => invoke<string | null>("launch_output"),
   /** The first `limit` bytes of a file, as binary. */
   readBytes: (path: string, limit: number) =>
     invoke<ArrayBuffer>("read_bytes", { path, limit }),

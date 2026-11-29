@@ -1613,3 +1613,164 @@ main.compact .actions {
   margin-left: 10px;
   color: var(--muted);
 }
+
+/* Preferences */
+.prefs-dialog {
+  width: min(620px, calc(100vw - 32px));
+}
+.prefs-body fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pref-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+.pref-check input {
+  margin-top: 3px;
+}
+.pref-check small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.pref-row input,
+.pref-row select {
+  width: 220px;
+}
+.pref-row input[type="number"] {
+  width: 80px;
+}
+.pref-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+.filter-footer .push {
+  flex: 1;
+}
+.merge-badge {
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+.merge-badge.deleted {
+  color: var(--surface);
+  background: var(--red);
+  border-color: var(--red);
+}
+.status-warning {
+  color: var(--red);
+  font-weight: 600;
+}
+.entry-status.equivalent {
+  color: var(--green);
+}
+.folder-filter .mode button {
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.folder-filter .check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.sync-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+.sync-dialog details {
+  margin: 6px 0;
+}
+.sync-dialog summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+}
+.sync-dialog summary.danger {
+  color: var(--red);
+}
+.sync-dialog ul {
+  max-height: 180px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11.5px;
+}
+.small-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+.dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.dialog-field > div {
+  display: flex;
+  gap: 6px;
+}
+.dialog-field input,
+.dialog-field select {
+  flex: 1;
+  min-width: 0;
+}
+.dialog-field small {
+  color: var(--muted);
+}
+.tab-deleted {
+  color: var(--red);
+}
+
+/* Three-way merge */
+.merge3 {
+  --merge-conflict: #d65c5c26;
+  --merge-conflict-band: #e48a8a8c;
+  --merge-conflict-edge: #c94b4b;
+}
+.merge3-heads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr) 56px minmax(0, 1fr);
+  border-bottom: 1px solid var(--border);
+  background: var(--bar);
+}
+.merge3-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr) 56px minmax(0, 1fr);
+}
+.merge3-body > .merge-pane:first-child {
+  order: 1;
+}
+.merge-line.merge-conflict {
+  background: var(--merge-conflict);
+}
+.band-conflict {
+  fill: var(--merge-conflict-band);
+  stroke: var(--merge-conflict-edge);
+}
+.merge-conflicts {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--green);
+}
+.merge-conflicts.open {
+  color: var(--red);
+  font-weight: 600;
+}

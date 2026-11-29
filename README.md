@@ -13,7 +13,7 @@ Seam เป็นโปรแกรมเดสก์ท็อปสำหรั
 แพ็กเกจที่สร้างไว้เป็นรุ่น amd64 สำหรับระบบตระกูล Ubuntu 24.04 ที่มี WebKitGTK 4.1 รันคำสั่งจากโฟลเดอร์โปรเจกต์
 
 ```bash
-sudo apt install ./release/Seam_0.8.0_amd64.deb
+sudo apt install ./release/Seam_0.9.0_amd64.deb
 seam
 ```
 
@@ -65,6 +65,33 @@ python3 integration/install-user.py
 - รูปภาพ (PNG, JPEG, GIF, WebP, BMP, ICO, AVIF, SVG) แสดงคู่กันพร้อมขนาดพิกเซล โหมด **Difference** ไฮไลต์พิกเซลที่ต่างเป็นสีแดงและบอกจำนวน
 - เสียงและวิดีโอเล่นได้ในแต่ละฝั่ง (ขึ้นกับ codec ของ GStreamer ในเครื่อง)
 - ไฟล์อื่นแสดง hex 16 KiB แรก โดยไฮไลต์ไบต์ที่ต่าง และบอกว่าไฟล์เหมือนกันทุกไบต์หรือไม่ ทุกฝั่งมีปุ่มเปิดด้วยแอปปกติของระบบหรือเปิดโฟลเดอร์ที่เก็บไฟล์
+
+## Git, 3-way merge และ Sync
+
+- **File → Compare with Git revision…** (Ctrl+Shift+G) หรือคลิกขวาแถวในมุมมองโฟลเดอร์ เลือกไฟล์หรือโฟลเดอร์ใน repository แล้วเลือก HEAD, branch, remote branch, tag หรือ commit ล่าสุด 30 รายการที่แตะพาธนั้น Seam ดึงเนื้อหาของ revision ไปไว้ใน `$TMPDIR/seam-git-<uid>` (ลบเองเมื่อเกิน 1 วัน) แล้วเปิดเทียบ ฝั่ง revision เป็นสำเนาอ่านอย่างเดียว ไฟล์ที่ไม่มีใน revision นั้นจะเป็นไฟล์ว่าง
+- **File → Three-way merge…** หรือส่งสามพาธ `seam LOCAL BASE REMOTE [--output MERGED]` แสดง Local | ผลรวม | Remote แบบ Meld บล็อกที่ทั้งสองฝั่งแก้ทับกันเป็นสีแดง (conflict) ลูกศรนำบล็อกจากฝั่งนั้นเข้าผลรวม Shift แทรกต่อท้าย Ctrl ลบบล็อกในผลรวม **Changes → Merge all non-conflicting changes** รวมทุกบล็อกที่ไม่ชนกัน (ทำให้เองเมื่อมี `--output`) และ **Next/Previous conflict** ไปยังจุดที่ต้องตัดสินใจ บันทึกไปที่ `--output` หรือทับ Base ถ้าไม่ระบุ เมื่อมี `--output` Seam เปิดเป็นหน้าต่างแยกและจบเมื่อปิด จึงใช้เป็น git mergetool ได้
+
+```bash
+git config --global mergetool.seam.cmd 'seam "$LOCAL" "$BASE" "$REMOTE" --output "$MERGED"'
+git config --global merge.tool seam
+```
+
+- **Folder → Sync Original → Modified…** (หรือกลับทาง) แสดงแผนก่อนทำ: รายการใหม่ที่จะคัดลอก รายการที่ต่างที่จะเขียนทับ และ (ถ้าติ๊ก) รายการที่มีเฉพาะฝั่งปลายทางซึ่งจะย้ายไปถังขยะ โฟลเดอร์ที่มีฝั่งเดียวนับเป็นรายการเดียว ไม่ทำอะไรจนกดปุ่ม Sync
+- **Folder → Search in file contents…** (Ctrl+Shift+F) ค้นข้อความในไฟล์ทั้งสองฝั่งของคู่โฟลเดอร์ (ไม่สนตัวพิมพ์ หรือ Match case / Regex) แล้วแสดงเฉพาะไฟล์ที่พบพร้อมโฟลเดอร์แม่ ข้ามไฟล์ไบนารีและไฟล์ใหญ่กว่า 32 MiB
+- **Folder → Show** ติ๊กสถานะที่จะแสดง (Identical, Changed, Original only …) ได้ทันทีโดยเมนูไม่ปิด
+
+## ตัวเลือก (Edit → Preferences…, Ctrl+,)
+
+- **Editor**: ขนาดตัวอักษร, syntax highlighting, แสดงอักขระ whitespace, minimap
+- **Open files**: เฝ้าดูไฟล์ที่เปิดอยู่ และโหลดใหม่อัตโนมัติเมื่อไม่มีงานค้าง (ปิดได้ทั้งสองอย่าง)
+- **Text comparison**: ค่าเริ่มต้นของ Diff options สำหรับแท็บใหม่ รวม **Ignore blank lines** และ regex บรรทัดที่ไม่นำมาเทียบ
+- **Folder comparison**: **Quick compare** ถือว่าไฟล์ขนาดและเวลาแก้ไขเท่ากันคือไฟล์เดียวกันโดยไม่อ่านเนื้อหา และนับไฟล์ข้อความที่ต่างกันเพียง line ending (CRLF/LF และ newline ท้ายไฟล์), whitespace, ตัวพิมพ์ หรือบรรทัดว่าง ว่าเหมือนกัน (สถานะ **Equivalent** สีเขียว พร้อมเหตุผลเมื่อชี้) และเลือกได้ว่าจะสแกนใหม่เมื่อกลับมาที่หน้าต่างหรือไม่ เปลี่ยนตัวเลือกโฟลเดอร์แล้วแท็บโฟลเดอร์จะสแกนใหม่
+
+## ไฟล์ถูกลบหรือแก้จากที่อื่น
+
+- ไฟล์ที่ถูกลบระหว่างเปิดอยู่จะมีป้าย **deleted on disk** ที่หัวไฟล์ ⚠ ที่แท็บ และข้อความในแถบล่าง เนื้อหาที่เปิดอยู่ยังแก้ไขและบันทึกได้
+- ทุกครั้งที่บันทึก Seam ตรวจไฟล์บนดิสก์ก่อน แม้ปิดการเฝ้าดูไว้ ถ้าไฟล์หายไปจะถามว่าจะสร้างใหม่ด้วยเนื้อหาของคุณหรือไม่ ถ้าไฟล์ถูกแก้จากที่อื่นจะถามก่อนเขียนทับ
+- **View → Refresh** (F5) เปรียบเทียบใหม่: โฟลเดอร์สแกนใหม่ ไฟล์ในมุมมอง Edit โหลดจากดิสก์ใหม่ (ถามก่อนถ้ามีงานค้าง) มุมมอง Split/Inline อ่าน snapshot ใหม่ **File → Reload from disk** ทำแบบเดียวกันสำหรับไฟล์
 
 ## แท็บและหน้าต่างเดียว
 
@@ -145,8 +172,8 @@ flowchart LR
 | คำสั่ง | ข้อมูลนำเข้า | ผลลัพธ์ |
 |---|---|---|
 | `launch_paths` | ไม่มี | พาธจาก CLI หรือคู่ล่าสุดจากตัวเลือก GTK สูงสุดสองรายการ |
-| `compare_paths` | `slot, pathA, pathB, options, excludePatterns` | ตรวจชนิดแล้วคืน `file` หรือ `folder` พร้อมผลสรุปและ session แต่ละแท็บ (`slot`) มี session ของตัวเอง |
-| `folder_listing` | `session, start, count, statuses, collapsed, query` | แถว `[start, start+count)` ของต้นไม้ที่มองเห็น (`collapsed` เป็นพาธ) พร้อมจำนวนแถวทั้งหมด ผลการกรองถูกแคชไว้ จึงเลื่อนดูต้นไม้ใหญ่ได้เร็ว |
+| `compare_paths` | `slot, pathA, pathB, options, excludePatterns, folderOptions` | ตรวจชนิดแล้วคืน `file` หรือ `folder` พร้อมผลสรุปและ session แต่ละแท็บ (`slot`) มี session ของตัวเอง |
+| `folder_listing` | `session, start, count, statuses, collapsed, query, foundOnly` | แถว `[start, start+count)` ของต้นไม้ที่มองเห็น (`collapsed` เป็นพาธ) พร้อมจำนวนแถวทั้งหมด ผลการกรองถูกแคชไว้ จึงเลื่อนดูต้นไม้ใหญ่ได้เร็ว |
 | `validate_exclusions` | `patterns` | ตรวจ glob ก่อนนำกฎที่เปิดใช้ไปบันทึก |
 | `copy_entries` | `from, to, paths, excludePatterns` | คัดลอกรายการ (พาธสัมพัทธ์) จากโฟลเดอร์หนึ่งไปอีกโฟลเดอร์ คืน `Report` (`done`, `failed`) |
 | `delete_entries` | `root, paths, permanent` | ย้ายรายการไปถังขยะ หรือลบถาวรเมื่อ `permanent` คืน `Report` |
@@ -159,6 +186,11 @@ flowchart LR
 | `read_bytes` | `path, limit` | ไบต์แรกสูงสุด `limit` ของไฟล์ ส่งเป็น binary สำหรับ Preview |
 | `choose_paths` | `folders` | เปิดตัวเลือกไฟล์/โฟลเดอร์ของ GTK ผลส่งกลับเป็น event `open-paths` |
 | `open_external` | `path, reveal` | เปิดด้วยแอปปกติ หรือเปิดโฟลเดอร์ที่เก็บไฟล์ |
+| `folder_search` | `session, needle, regex, caseSensitive` | ค้นข้อความในไฟล์ของ session โฟลเดอร์ คืนจำนวนที่พบ แล้ว `folder_listing` ที่ `foundOnly` จะแสดงเฉพาะไฟล์ที่พบ |
+| `sync_plan` | `session, from, deleteExtra` | `SyncPlan` (`create`, `overwrite`, `delete`, `unreadable`) |
+| `git_info` | `path` | root, พาธสัมพัทธ์, branch และรายการ ref/commit |
+| `git_snapshot` | `path, reference` | ดึงพาธ ณ revision ไปไว้ใน temp แล้วคืนพาธนั้น |
+| `launch_output` | ไม่มี | ค่า `--output` ของ 3-way merge |
 | `file_stamps` | `paths` | เวลาแก้ไขของแต่ละไฟล์ (`""` ถ้าไม่มี) ใช้ตรวจว่าไฟล์ที่เปิดอยู่ถูกแก้จากที่อื่น |
 | `save_text` | `path, text, expected` | บันทึกแบบ atomic แล้วคืน `stamp` ใหม่ ถ้า `expected` ไม่ตรงกับไฟล์บนดิสก์จะคืนข้อผิดพลาดที่ขึ้นต้นด้วย `CONFLICT:` |
 

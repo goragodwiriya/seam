@@ -11,6 +11,8 @@ use tauri::{App, AppHandle, Emitter, Manager, State};
 pub struct Launch {
     paths: Mutex<Vec<String>>,
     pick_second: bool,
+    /// Where a three-way merge saves its result (`--output`, as git mergetool passes it).
+    output: Option<String>,
     listener: Mutex<Option<UnixListener>>,
 }
 
@@ -48,7 +50,9 @@ impl Launch {
     /// running instance. `SEAM_NEW_INSTANCE=1` always starts a separate one.
     pub fn claim() -> Option<Self> {
         let mut launch = Self::from_args();
-        if std::env::var_os("SEAM_NEW_INSTANCE").is_some() {
+        // A merge tool run must not return before the merge is done, so it
+        // always gets its own window and process.
+        if launch.output.is_some() || std::env::var_os("SEAM_NEW_INSTANCE").is_some() {
             return Some(launch);
         }
         let path = socket_path();
@@ -69,28 +73,51 @@ impl Launch {
         Some(launch)
     }
     fn from_args() -> Self {
-        let mut args = std::env::args_os().skip(1).peekable();
+        Self::parse(std::env::args_os().skip(1).collect())
+    }
+    /// `[--context-uris] [--] A [B [C]] [-o|--output[=]OUT]`: two paths compare,
+    /// three paths (local, base, remote) open a three-way merge.
+    fn parse(args: Vec<std::ffi::OsString>) -> Self {
+        let mut args = args.into_iter().peekable();
         let context = args.peek().is_some_and(|arg| arg == "--context-uris");
-        if context || args.peek().is_some_and(|arg| arg == "--") {
+        if context {
             args.next();
         }
-        let paths: Vec<_> = args
-            .take(2)
-            .filter_map(|arg| {
-                let path = if context {
-                    gtk::gio::File::for_uri(arg.to_str()?).path()?
-                } else {
-                    std::path::absolute(arg).ok()?
-                };
-                Some(path.to_string_lossy().into_owned())
-            })
-            .collect();
+        let mut output = None;
+        let mut positional = Vec::new();
+        let mut literal = false;
+        while let Some(arg) = args.next() {
+            let text = arg.to_string_lossy();
+            if !literal && arg == "--" {
+                literal = true;
+            } else if !literal && (arg == "-o" || arg == "--output") {
+                output = args.next();
+            } else if let Some(value) = text.strip_prefix("--output=").filter(|_| !literal) {
+                output = Some(value.into());
+            } else {
+                positional.push(arg);
+            }
+        }
+        let absolute = |arg: std::ffi::OsString| -> Option<String> {
+            let path = if context {
+                gtk::gio::File::for_uri(arg.to_str()?).path()?
+            } else {
+                std::path::absolute(arg).ok()?
+            };
+            Some(path.to_string_lossy().into_owned())
+        };
+        let paths: Vec<_> = positional.into_iter().take(3).filter_map(absolute).collect();
         Self {
             pick_second: context && paths.len() == 1,
             paths: Mutex::new(paths),
+            output: output.and_then(|o| std::path::absolute(o).ok()).map(|p| p.to_string_lossy().into_owned()),
             listener: Mutex::new(None),
         }
     }
+}
+#[tauri::command]
+pub fn launch_output(state: State<'_, Launch>) -> Option<String> {
+    state.output.clone()
 }
 #[tauri::command]
 pub fn launch_paths(state: State<'_, Launch>) -> Result<Vec<String>, String> {
@@ -249,6 +276,20 @@ fn serve(listener: UnixListener, app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn parses_merge_tool_arguments() {
+        let os = |v: &[&str]| v.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
+        let l = Launch::parse(os(&["/l", "/b", "/r", "--output", "/m"]));
+        assert_eq!(*l.paths.lock().unwrap(), ["/l", "/b", "/r"]);
+        assert_eq!(l.output.as_deref(), Some("/m"));
+        let l = Launch::parse(os(&["--output=/m", "/l", "/b", "/r"]));
+        assert_eq!(l.output.as_deref(), Some("/m"));
+        let l = Launch::parse(os(&["--", "/a", "--output=/x"]));
+        let paths = l.paths.lock().unwrap().clone();
+        assert_eq!(paths[0], "/a");
+        assert!(paths[1].ends_with("--output=/x"), "after -- it is a path");
+        assert!(l.output.is_none());
+    }
     #[test]
     fn request_round_trip() {
         let paths = vec!["/a b/ไฟล์.txt".to_string(), "/c".to_string()];

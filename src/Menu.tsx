@@ -9,6 +9,8 @@ export type MenuItem =
       disabled?: boolean;
       checked?: boolean;
       danger?: boolean;
+      /** Toggles keep the menu open so several can be changed in a row. */
+      keepOpen?: boolean;
       run?: () => void;
       items?: MenuItem[];
     };
@@ -62,7 +64,7 @@ export function MenuList({
               aria-haspopup={item.items ? "menu" : undefined}
               onClick={() => {
                 if (item.items) return setSub(i);
-                close();
+                if (!item.keepOpen) close();
                 item.run?.();
               }}
             >

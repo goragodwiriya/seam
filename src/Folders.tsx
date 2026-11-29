@@ -21,6 +21,7 @@ import {
   type Paths,
   type Report,
   type Side,
+  type SyncPlan,
 } from "./protocol";
 import { statusNames } from "./FolderFilters";
 import { sideName } from "./util";
@@ -45,6 +46,10 @@ export interface FolderHandle {
   selectAll: () => void;
   clearSelection: () => void;
   filter: () => void;
+  /** Opens content search in the filter bar. */
+  search: () => void;
+  /** One-way sync: make the other side match `from`. */
+  sync: (from: Side) => void;
 }
 /** Rows have a fixed height so the full list can be virtualised. */
 const ROW = 30;
@@ -174,6 +179,7 @@ export default function Folders({
   onOpen,
   handle,
   onStatus,
+  onGit,
 }: {
   summary: FolderSummary;
   paths: Paths;
@@ -186,7 +192,15 @@ export default function Folders({
   handle: React.MutableRefObject<FolderHandle | undefined>;
   /** Selection size and status text for the window's menus and status bar. */
   onStatus: (selected: number, text: string) => void;
+  /** Compare a path with a Git revision. */
+  onGit: (path: string) => void;
 }) {
+  const [searchMode, setSearchMode] = useState<"names" | "contents">("names");
+  const [needle, setNeedle] = useState("");
+  const [searchOpts, setSearchOpts] = useState({ regex: false, caseSensitive: false });
+  const [found, setFound] = useState<{ needle: string; count: number; gen: number }>();
+  const [searching, setSearching] = useState(false);
+  const [sync, setSync] = useState<{ from: Side; deleteExtra: boolean; plan?: SyncPlan }>();
   const [query, setQuery] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const filterInput = useRef<HTMLInputElement>(null);
@@ -204,7 +218,10 @@ export default function Folders({
   const [view, setView] = useState({ top: memory.scrollTop, height: 800 });
   const list = useRef<HTMLDivElement>(null);
   const loading = useRef(new Set<string>());
+  const foundOnly = searchMode === "contents" && !!found;
+  const nameQuery = searchMode === "names" ? query.trim() : "";
   const key =
+    (foundOnly ? "found" + found!.gen + "|" : "") +
     summary.session + "|" + statuses.join(",") + "|" + collapsed.join("\n") + "|" + query.trim();
   const fresh = cache?.key === key;
   const total = cache?.total ?? 0;
@@ -222,7 +239,7 @@ export default function Folders({
       if (loading.current.has(id)) continue;
       loading.current.add(id);
       api
-        .folderListing(summary.session, c * CHUNK, CHUNK, statuses, collapsed, query.trim())
+        .folderListing(summary.session, c * CHUNK, CHUNK, statuses, collapsed, nameQuery, foundOnly)
         .then((result) => {
           setCache((prev) => {
             const base: Cache =
@@ -279,14 +296,14 @@ export default function Folders({
       for (let i = a; i <= b; i++) {
         const r = rowAt(i);
         if (!r) {
-          const all = await api.folderListing(summary.session, a, b - a + 1, statuses, collapsed, query.trim());
+          const all = await api.folderListing(summary.session, a, b - a + 1, statuses, collapsed, nameQuery, foundOnly);
           return all.rows;
         }
         rows.push(r);
       }
       return rows;
     },
-    [cache, summary.session, statuses, collapsed, query],
+    [cache, summary.session, statuses, collapsed, nameQuery, foundOnly],
   );
   /** Plain click selects one row, Ctrl toggles, Shift extends from the last clicked row. */
   async function pick(index: number, e: { ctrlKey: boolean; shiftKey: boolean }, toggleOnly = false) {
@@ -384,12 +401,83 @@ export default function Folders({
     setFilterOpen(true);
     requestAnimationFrame(() => filterInput.current?.select());
   };
+  function closeFilter() {
+    setQuery("");
+    setFound(undefined);
+    setFilterOpen(false);
+    list.current?.focus();
+  }
+  const searchGen = useRef(0);
+  async function runSearch() {
+    if (!needle) return;
+    setSearching(true);
+    setError("");
+    try {
+      const count = await api.folderSearch(summary.session, needle, searchOpts.regex, searchOpts.caseSensitive);
+      setFound({ needle, count, gen: ++searchGen.current });
+    } catch (e) {
+      if (!String(e).includes("replaced")) setError(String(e));
+    } finally {
+      setSearching(false);
+    }
+  }
+  async function planSync(from: Side, deleteExtra: boolean) {
+    setSync({ from, deleteExtra });
+    try {
+      const plan = await api.syncPlan(summary.session, from, deleteExtra);
+      setSync({ from, deleteExtra, plan });
+    } catch (e) {
+      setSync(undefined);
+      setError(String(e));
+    }
+  }
+  async function runSync() {
+    if (!sync?.plan) return;
+    const { from, plan, deleteExtra } = sync;
+    const to: Side = from === "left" ? "right" : "left";
+    setSync(undefined);
+    setWorking("Syncing…");
+    const failed: [string, string][] = [];
+    try {
+      const copies = [...plan.create, ...plan.overwrite];
+      if (copies.length) failed.push(...(await api.copyEntries(paths[from], paths[to], copies, exclusions)).failed);
+      if (deleteExtra && plan.delete.length) {
+        let report = await api.deleteEntries(paths[to], plan.delete, false);
+        if (report.failed.length) {
+          const permanent = await ask(
+            report.failed.length + " item(s) could not be moved to the Trash:\n" + failures(report) +
+              "\n\nDelete them permanently? This cannot be undone.",
+            { title: "Trash unavailable", kind: "warning", okLabel: "Delete permanently", cancelLabel: "Keep them" },
+          ).catch(() => false);
+          if (permanent) report = await api.deleteEntries(paths[to], report.failed.map(([p]) => p), true);
+          failed.push(...report.failed);
+        }
+      }
+      if (failed.length)
+        await message(failed.length + " item(s) failed:\n" + failures({ done: 0, failed }), {
+          title: "Sync incomplete",
+          kind: "error",
+        }).catch(() => {});
+    } catch (e) {
+      setError(String(e));
+    }
+    finish();
+  }
+
   handle.current = {
     copy: (from) => void copy(from),
     remove: (side) => void remove(side),
     selectAll: () => void selectAll(true),
     clearSelection: () => setSelected(new Map()),
-    filter: openFilter,
+    filter: () => {
+      setSearchMode("names");
+      openFilter();
+    },
+    search: () => {
+      setSearchMode("contents");
+      openFilter();
+    },
+    sync: (from) => void planSync(from, false),
   };
   useEffect(() => {
     onStatus(
@@ -398,7 +486,7 @@ export default function Folders({
         summary.differences.toLocaleString() +
         " differing · " +
         total.toLocaleString() +
-        (query.trim() ? " matching" : " rows") +
+        (nameQuery || foundOnly ? " matching" : " rows") +
         (summary.excluded ? " · " + summary.excluded.toLocaleString() + " excluded" : "") +
         (selected.size ? " · " + selected.size.toLocaleString() + " selected" : ""),
     );
@@ -423,6 +511,12 @@ export default function Folders({
         items: (["left", "right"] as const)
           .filter((side) => entry[side])
           .map((side) => ({ label: sideName[side], run: external(side, true) })),
+      },
+      {
+        label: "Compare with Git revision…",
+        items: (["left", "right"] as const)
+          .filter((side) => entry[side])
+          .map((side) => ({ label: sideName[side], run: () => onGit(join(side)) })),
       },
       "-",
       { label: "Copy " + subject + " to Modified", disabled: !!working || (!inSelection && !entry.left), run: () => void copy("left") },
@@ -481,7 +575,9 @@ export default function Folders({
         </td>
         <SideCells {...props} side="left" />
         <td className="tree-divider" title={entry.detail ?? statusNames[entry.status]}>
-          <span className={"entry-status " + entry.status}>{statusNames[entry.status]}</span>
+          <span className={"entry-status " + entry.status + (entry.status === "same" && entry.detail ? " equivalent" : "")}>
+            {entry.status === "same" && entry.detail ? "Equivalent" : statusNames[entry.status]}
+          </span>
         </td>
         <SideCells {...props} side="right" />
       </tr>,
@@ -491,33 +587,70 @@ export default function Folders({
     <section className="folder-results">
       {filterOpen && (
         <div className="folder-filter">
+          <div className="mode small" role="group" aria-label="Search in">
+            <button aria-pressed={searchMode === "names"} onClick={() => setSearchMode("names")}>
+              Names
+            </button>
+            <button aria-pressed={searchMode === "contents"} onClick={() => setSearchMode("contents")}>
+              Contents
+            </button>
+          </div>
           <Search size={14} />
-          <input
-            ref={filterInput}
-            placeholder="Filter by name or path…"
-            value={query}
-            spellCheck={false}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setQuery("");
-                setFilterOpen(false);
-                list.current?.focus();
-              }
-            }}
-          />
+          {searchMode === "names" ? (
+            <input
+              ref={filterInput}
+              placeholder="Filter by name or path…"
+              value={query}
+              spellCheck={false}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && closeFilter()}
+            />
+          ) : (
+            <input
+              ref={filterInput}
+              placeholder="Text in files on either side… (Enter)"
+              value={needle}
+              spellCheck={false}
+              onChange={(e) => setNeedle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void runSearch();
+                else if (e.key === "Escape") closeFilter();
+              }}
+            />
+          )}
+          {searchMode === "contents" && (
+            <>
+              <label className="check small">
+                <input
+                  type="checkbox"
+                  checked={searchOpts.caseSensitive}
+                  onChange={(e) => setSearchOpts({ ...searchOpts, caseSensitive: e.target.checked })}
+                />
+                Match case
+              </label>
+              <label className="check small">
+                <input
+                  type="checkbox"
+                  checked={searchOpts.regex}
+                  onChange={(e) => setSearchOpts({ ...searchOpts, regex: e.target.checked })}
+                />
+                Regex
+              </label>
+              <button className="outline" disabled={!needle || searching} onClick={() => void runSearch()}>
+                Search
+              </button>
+            </>
+          )}
           <span className="small muted">
-            {query.trim() ? total.toLocaleString() + " matching rows" : ""}
+            {searching
+              ? "Searching…"
+              : searchMode === "contents" && found
+                ? found.count.toLocaleString() + " files contain “" + found.needle + "”"
+                : searchMode === "names" && query.trim()
+                  ? total.toLocaleString() + " matching rows"
+                  : ""}
           </span>
-          <button
-            className="square"
-            title="Close filter (Esc)"
-            aria-label="Close filter"
-            onClick={() => {
-              setQuery("");
-              setFilterOpen(false);
-            }}
-          >
+          <button className="square" title="Close (Esc)" aria-label="Close filter" onClick={closeFilter}>
             <X size={14} />
           </button>
         </div>
@@ -610,9 +743,96 @@ export default function Folders({
           </div>
         )}
       </div>
+      {sync && (
+        <SyncDialog
+          state={sync}
+          paths={paths}
+          onToggleDelete={(on) => void planSync(sync.from, on)}
+          onCancel={() => setSync(undefined)}
+          onRun={() => void runSync()}
+        />
+      )}
       {menu && (
         <ContextMenu at={menu} items={contextItems(menu.entry)} close={() => setMenu(undefined)} />
       )}
     </section>
+  );
+}
+
+/** Shows what a one-way sync will do before anything is written. */
+function SyncDialog({
+  state,
+  paths,
+  onToggleDelete,
+  onCancel,
+  onRun,
+}: {
+  state: { from: Side; deleteExtra: boolean; plan?: SyncPlan };
+  paths: Paths;
+  onToggleDelete: (on: boolean) => void;
+  onCancel: () => void;
+  onRun: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const to: Side = state.from === "left" ? "right" : "left";
+  const plan = state.plan;
+  const total = plan ? plan.create.length + plan.overwrite.length + (state.deleteExtra ? plan.delete.length : 0) : 0;
+  const group = (title: string, items: string[], tone = "") =>
+    items.length > 0 && (
+      <details open={items.length <= 30}>
+        <summary className={tone}>
+          {title} · {items.length.toLocaleString()}
+        </summary>
+        <ul>
+          {items.slice(0, 500).map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+          {items.length > 500 && <li className="muted">… {(items.length - 500).toLocaleString()} more</li>}
+        </ul>
+      </details>
+    );
+  return (
+    <dialog className="filters-dialog sync-dialog" ref={dialog} onCancel={onCancel} aria-labelledby="sync-title">
+      <div className="filter-heading">
+        <h2 id="sync-title">
+          Sync {sideName[state.from]} → {sideName[to]}
+        </h2>
+        <button aria-label="Close" onClick={onCancel}>
+          <X size={17} />
+        </button>
+      </div>
+      <div className="filters-body">
+        <p className="small muted">
+          Makes <b>{paths[to]}</b> match <b>{paths[state.from]}</b> for the entries in this scan. Excluded names are
+          skipped. Nothing is written until you press Sync.
+        </p>
+        {!plan ? (
+          <p>Planning…</p>
+        ) : (
+          <>
+            {group("Copy new", plan.create)}
+            {group("Overwrite changed", plan.overwrite)}
+            <label className="check">
+              <input type="checkbox" checked={state.deleteExtra} onChange={(e) => onToggleDelete(e.target.checked)} />
+              Move entries that exist only in {sideName[to]} to the Trash
+            </label>
+            {state.deleteExtra && group("Delete", plan.delete, "danger")}
+            {group("Skipped (unreadable)", plan.unreadable, "muted")}
+            {!total && <p>{sideName[to]} already matches.</p>}
+          </>
+        )}
+      </div>
+      <div className="filter-footer">
+        <button onClick={onCancel}>Cancel</button>
+        <button className="filled" disabled={!plan || !total} onClick={onRun}>
+          Sync {total ? total.toLocaleString() + " items" : ""}
+        </button>
+      </div>
+    </dialog>
   );
 }

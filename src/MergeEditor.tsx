@@ -14,7 +14,8 @@ import {
   type DiffResult,
 } from "./merge";
 import DiffWorker from "./diff.worker?worker";
-import { basename, native } from "./util";
+import { basename, native, sideName as names } from "./util";
+import type { Prefs } from "./prefs";
 
 /** Commands the window menus call on the visible editor. */
 export interface MergeHandle {
@@ -25,6 +26,11 @@ export interface MergeHandle {
   prev: () => void;
   push: (to: Side) => void;
   exportPatch: () => void;
+  /** Reloads both files from disk (asks first about unsaved edits). */
+  reload?: () => void;
+  /** Three-way merge only. */
+  mergeAll?: () => number;
+  nextConflict?: (forward: boolean) => void;
 }
 
 /** Below this many lines the diff runs inline; above it, in a worker. */
@@ -43,6 +49,8 @@ interface Doc {
   missing: boolean;
   /** A disk stamp the user chose to keep their own version over. */
   ignored?: string;
+  /** The file was deleted by another program after it was opened. */
+  deleted?: boolean;
 }
 interface Band {
   index: number;
@@ -71,6 +79,13 @@ interface Props {
   /** Called when the files cannot be edited as text; `binary` suggests a preview instead. */
   onFallback: (binary: boolean) => void;
   handle: React.MutableRefObject<MergeHandle | undefined>;
+  prefs: Prefs;
+  /** Sides that are copies (e.g. a Git revision) and must not be edited or saved. */
+  readOnly?: Partial<Record<Side, boolean>>;
+  /** Names shown instead of the path, e.g. "HEAD · src/a.php". */
+  labels?: Partial<Record<Side, string>>;
+  /** Reports whether an open file was deleted by another program. */
+  onDeleted?: (deleted: boolean) => void;
 }
 
 const LINK = 64;
@@ -269,7 +284,7 @@ export default function MergeEditor(props: Props) {
           const file = files[i];
           const model = monaco.editor.createModel(
             file.text,
-            language({
+            !current.current.prefs.editor.syntax ? "plaintext" : language({
               path: file.path,
               shebang: file.text.startsWith("#!") ? file.text.slice(0, 256).split("\n")[0] : "",
             }),
@@ -279,12 +294,13 @@ export default function MergeEditor(props: Props) {
             model,
             theme: themeName(current.current.theme),
             automaticLayout: true,
-            minimap: { enabled: false },
+            minimap: { enabled: current.current.prefs.editor.minimap, renderCharacters: false },
             scrollBeyondLastLine: false,
             stickyScroll: { enabled: false },
             wordWrap: "off",
-            fontSize: 13,
-            lineHeight: 21,
+            fontSize: current.current.prefs.editor.fontSize,
+            lineHeight: Math.round(current.current.prefs.editor.fontSize * 1.6),
+            readOnly: !!current.current.readOnly?.[side],
             folding: false,
             glyphMargin: false,
             lineDecorationsWidth: 4,
@@ -307,7 +323,7 @@ export default function MergeEditor(props: Props) {
             suggestOnTriggerCharacters: false,
             parameterHints: { enabled: false },
             wordBasedSuggestions: "off",
-            renderWhitespace: "none",
+            renderWhitespace: current.current.prefs.editor.renderWhitespace ? "all" : "none",
             renderControlCharacters: false,
             scrollbar: { verticalScrollbarSize: 12, horizontalScrollbarSize: 12 },
           });
@@ -387,8 +403,29 @@ export default function MergeEditor(props: Props) {
   useEffect(() => {
     monaco.editor.setTheme(themeName(props.theme));
   }, [props.theme]);
+  // Preferences apply to open editors right away.
+  useEffect(() => {
+    const p = props.prefs.editor;
+    for (const side of sides) {
+      const ed = editors.current[side];
+      const doc = docsRef.current?.[side];
+      if (!ed || !doc) continue;
+      ed.updateOptions({
+        fontSize: p.fontSize,
+        lineHeight: Math.round(p.fontSize * 1.6),
+        renderWhitespace: p.renderWhitespace ? "all" : "none",
+        minimap: { enabled: p.minimap, renderCharacters: false },
+      });
+      monaco.editor.setModelLanguage(
+        ed.getModel()!,
+        p.syntax ? language({ path: doc.path, shebang: ed.getModel()!.getLineContent(1).startsWith("#!") ? ed.getModel()!.getLineContent(1) : "" }) : "plaintext",
+      );
+    }
+    draw();
+  }, [props.prefs.editor, ready]);
   useEffect(() => {
     props.onDirty(!!docs && (docs.left.dirty || docs.right.dirty));
+    props.onDeleted?.(!!docs && (!!docs.left.deleted || !!docs.right.deleted));
   }, [docs]);
   useLayoutEffect(() => {
     if (!link.current) return;
@@ -533,7 +570,15 @@ export default function MergeEditor(props: Props) {
       setDocs((prev) =>
         prev && {
           ...prev,
-          [side]: { ...prev[side], stamp: file.stamp, saved, dirty: false, missing: file.missing, ignored: undefined },
+          [side]: {
+            ...prev[side],
+            stamp: file.stamp,
+            saved,
+            dirty: false,
+            missing: file.missing,
+            deleted: false,
+            ignored: undefined,
+          },
         },
       );
       setChanged((c) => ({ ...c, [side]: undefined }));
@@ -555,8 +600,11 @@ export default function MergeEditor(props: Props) {
         const now = stamps[i];
         if (!doc || now === doc.stamp || now === doc.ignored) return;
         if (now === "") {
-          if (!doc.missing) setChanged((c) => ({ ...c, [side]: { kind: "deleted", stamp: now } }));
-        } else if (!doc.dirty) void reloadRef.current(side);
+          if (!doc.missing && !doc.deleted) {
+            setDocs((prev) => prev && { ...prev, [side]: { ...prev[side], deleted: true } });
+            setChanged((c) => ({ ...c, [side]: { kind: "deleted", stamp: now } }));
+          }
+        } else if (!doc.dirty && current.current.prefs.files.autoReload) void reloadRef.current(side);
         else setChanged((c) => ({ ...c, [side]: { kind: "changed", stamp: now } }));
       });
     } catch {
@@ -568,7 +616,7 @@ export default function MergeEditor(props: Props) {
   const reloadRef = useRef(reload);
   reloadRef.current = reload;
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !props.prefs.files.watch) return;
     const timer = window.setInterval(() => {
       if (current.current.active && !document.hidden) void check();
     }, WATCH_MS);
@@ -578,7 +626,7 @@ export default function MergeEditor(props: Props) {
       window.clearInterval(timer);
       window.removeEventListener("focus", focus);
     };
-  }, [ready, check]);
+  }, [ready, check, props.prefs.files.watch]);
   const keepMine = (side: Side) => {
     const stamp = changed[side]?.stamp;
     setDocs((prev) => prev && { ...prev, [side]: { ...prev[side], ignored: stamp } });
@@ -588,9 +636,24 @@ export default function MergeEditor(props: Props) {
   const save = async (side: Side, force = false) => {
     const ed = editors.current[side];
     const doc = docsRef.current?.[side];
-    if (!ed || !doc) return;
+    if (!ed || !doc || current.current.readOnly?.[side]) return;
     const model = ed.getModel()!;
     const version = model.getAlternativeVersionId();
+    // Check the disk first, also when watching is off: a deleted file is
+    // recreated only after the user agrees.
+    if (!force && !doc.missing) {
+      const [now] = await api.fileStamps([doc.path]).catch(() => [doc.stamp]);
+      if (now === "") {
+        setDocs((prev) => prev && { ...prev, [side]: { ...prev[side], deleted: true } });
+        const ok = await ask(
+          doc.path + "\n\nwas deleted by another program after you opened it. Saving creates it again with your version." +
+            " Folders above it are created if needed.",
+          { title: "File deleted on disk", kind: "warning", okLabel: "Save anyway", cancelLabel: "Cancel" },
+        ).catch(() => false);
+        if (!ok) return;
+        return save(side, true);
+      }
+    }
     try {
       const stamp = await api.saveText(doc.path, model.getValue(), force ? null : doc.stamp);
       setChanged((c) => ({ ...c, [side]: undefined }));
@@ -600,6 +663,7 @@ export default function MergeEditor(props: Props) {
           [side]: {
             ...prev[side],
             ignored: undefined,
+            deleted: false,
             stamp,
             saved: version,
             missing: false,
@@ -666,6 +730,23 @@ export default function MergeEditor(props: Props) {
     prev: () => go(false),
     push: (to) => push(to, "copy"),
     exportPatch: () => void exportPatch(),
+    reload: () =>
+      void (async () => {
+        const d = docsRef.current;
+        if (!d) return;
+        const edited = sides.filter((s) => d[s].dirty);
+        if (
+          edited.length &&
+          !(await ask("Discard unsaved edits in " + edited.map((s) => names[s]).join(" and ") + " and reload from disk?", {
+            title: "Reload from disk",
+            kind: "warning",
+            okLabel: "Discard and reload",
+            cancelLabel: "Cancel",
+          }).catch(() => false))
+        )
+          return;
+        for (const side of sides) if (!d[side].missing || !d[side].dirty) await reload(side);
+      })(),
   };
 
   if (error)
@@ -692,9 +773,15 @@ export default function MergeEditor(props: Props) {
             <span className={"merge-path" + (docs?.[side].dirty ? " dirty" : "")} title={props.paths[side]}>
               <bdi>
                 {docs?.[side].dirty ? "● " : ""}
-                {props.paths[side]}
+                {props.labels?.[side] ?? props.paths[side]}
               </bdi>
             </span>
+            {props.readOnly?.[side] && <span className="merge-badge">read-only</span>}
+            {docs?.[side].deleted && (
+              <span className="merge-badge deleted" title="Deleted by another program. Saving creates the file again.">
+                deleted on disk
+              </span>
+            )}
             {docs?.[side].missing && (
               <span className="merge-new" title="This file does not exist yet. Saving creates it.">
                 new file
@@ -702,7 +789,7 @@ export default function MergeEditor(props: Props) {
             )}
             <button
               className="square"
-              disabled={!docs?.[side].dirty}
+              disabled={!docs?.[side].dirty || !!props.readOnly?.[side]}
               title={"Save " + sideName[side].toLowerCase() + " file (Ctrl+S)"}
               onClick={() => void save(side)}
             >
