@@ -809,7 +809,7 @@ export default function Folders({
           </colgroup>
           <thead>
             <tr>
-              <th className="pick-cell" rowSpan={2}>
+              <th className="pick-cell">
                 <input
                   type="checkbox"
                   aria-label={t("Select all rows")}
@@ -817,14 +817,7 @@ export default function Folders({
                   onChange={(e) => void selectAll(e.target.checked)}
                 />
               </th>
-              <th colSpan={3} scope="colgroup" title={paths.left}>
-                {sideName.left} · {paths.left.split("/").filter(Boolean).pop() || "/"}
-              </th>
-              <th colSpan={3} scope="colgroup" title={paths.right} className="side-start">
-                {sideName.right} · {paths.right.split("/").filter(Boolean).pop() || "/"}
-              </th>
-            </tr>
-            <tr>
+              {/* The path bar above names each side, so the columns only need their labels. */}
               {["left", "right"].flatMap((side) =>
                 ["Name", "Size", "Last modified"].map((label) => (
                   <th

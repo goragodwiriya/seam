@@ -678,10 +678,7 @@ footer {
   padding: 6px 7px;
   font-size: 12px;
 }
-.folder-list .paired-tree thead tr:first-child th {
-  color: var(--text);
-}
-/* The Modified half starts with a rule; colours already tell the status. */
+/* The right half starts with a rule; colours already tell the status. */
 .paired-tree .side-start {
   border-left: 1px solid var(--border);
 }
@@ -1385,6 +1382,7 @@ main.compact .actions {
   padding: 3px 8px;
 }
 .merge-heads.toolbar .merge-nav {
+  order: 1;
   padding: 0 6px;
   border-inline: 1px solid var(--border);
 }
@@ -1397,6 +1395,7 @@ main.compact .actions {
   gap: 2px;
 }
 .merge-group.right {
+  order: 2;
   justify-content: flex-start;
 }
 .merge-group .square {
