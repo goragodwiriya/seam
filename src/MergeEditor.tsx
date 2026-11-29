@@ -1,18 +1,31 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ask, message } from "@tauri-apps/plugin-dialog";
-import {
-  ChevronDown,
-  ChevronUp,
-  ChevronsUpDown,
-  Redo2,
-  Save,
-  Undo2,
-} from "lucide-react";
+import { ask, message, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { ChevronDown, ChevronUp, Save } from "lucide-react";
 import { language, monaco, themeName } from "./monaco";
 import { api, type DiffOptions, type Paths, type Side } from "./protocol";
-import { chunkAt, computeChunks, lineEdit, mapLine, other, type Chunk, type DiffResult } from "./merge";
+import {
+  chunkAt,
+  computeChunks,
+  lineEdit,
+  mapLine,
+  other,
+  unifiedDiff,
+  type Chunk,
+  type DiffResult,
+} from "./merge";
 import DiffWorker from "./diff.worker?worker";
-import { native } from "./util";
+import { basename, native } from "./util";
+
+/** Commands the window menus call on the visible editor. */
+export interface MergeHandle {
+  save: (side?: Side) => void;
+  saveAll: () => void;
+  run: (action: string) => void;
+  next: () => void;
+  prev: () => void;
+  push: (to: Side) => void;
+  exportPatch: () => void;
+}
 
 /** Below this many lines the diff runs inline; above it, in a worker. */
 const SYNC_LINES = 20000;
@@ -55,7 +68,9 @@ interface Props {
   onStats: (stats: MergeStats | undefined) => void;
   onDirty: (dirty: boolean) => void;
   onSaved: () => void;
-  onFallback: () => void;
+  /** Called when the files cannot be edited as text; `binary` suggests a preview instead. */
+  onFallback: (binary: boolean) => void;
+  handle: React.MutableRefObject<MergeHandle | undefined>;
 }
 
 const LINK = 64;
@@ -327,12 +342,16 @@ export default function MergeEditor(props: Props) {
               const target = editors.current[other(side)];
               if (!target) return;
               const lh = ed.getOption(monaco.editor.EditorOption.lineHeight);
-              const middle = ed.getLayoutInfo().height / 2;
-              const line = (e.scrollTop + middle) / lh + 1;
+              // The anchor slides from the top edge to the bottom edge as the
+              // pane scrolls, so both files start and end together (as Meld does).
+              const height = ed.getLayoutInfo().height;
+              const range = Math.max(1, ed.getScrollHeight() - height);
+              const anchor = height * Math.min(1, Math.max(0, e.scrollTop / range));
+              const line = (e.scrollTop + anchor) / lh + 1;
               const mapped = mapLine(chunks.current, side, line);
               syncing = side;
               target.setScrollPosition(
-                { scrollTop: (mapped - 1) * lh - middle, scrollLeft: e.scrollLeft },
+                { scrollTop: (mapped - 1) * lh - anchor, scrollLeft: e.scrollLeft },
                 monaco.editor.ScrollType.Immediate,
               );
               cancelAnimationFrame(release);
@@ -605,12 +624,56 @@ export default function MergeEditor(props: Props) {
   const saveRef = useRef(save);
   saveRef.current = save;
 
+  const exportPatch = async () => {
+    const { left, right } = editors.current;
+    if (!left || !right) return;
+    ensureFresh();
+    const text = unifiedDiff(
+      left.getModel()!.getLinesContent(),
+      right.getModel()!.getLinesContent(),
+      chunks.current,
+      props.paths.left,
+      props.paths.right,
+    );
+    if (!text) {
+      await message("The files have no differences with the current options.", { title: "Export patch" }).catch(() => {});
+      return;
+    }
+    const target = await saveDialog({
+      title: "Export patch",
+      defaultPath: props.paths.right.replace(/[^/]*$/, "") + basename(props.paths.right) + ".diff",
+      filters: [{ name: "Patch", extensions: ["diff", "patch"] }],
+    }).catch(() => null);
+    if (!target) return;
+    try {
+      await api.saveText(target, text, null);
+    } catch (e) {
+      await message(String(e), { title: "Unable to export patch", kind: "error" }).catch(() => {});
+    }
+  };
+  const focusedEditor = () => editors.current[focused.current];
+  props.handle.current = {
+    save: (side) => void save(side ?? focused.current),
+    saveAll: () => sides.forEach((s) => docsRef.current?.[s].dirty && void save(s)),
+    run: (action) => {
+      const ed = focusedEditor();
+      if (!ed) return;
+      ed.focus();
+      if (action === "undo" || action === "redo") ed.trigger("menu", action, null);
+      else void ed.getAction(action)?.run();
+    },
+    next: () => go(true),
+    prev: () => go(false),
+    push: (to) => push(to, "copy"),
+    exportPatch: () => void exportPatch(),
+  };
+
   if (error)
     return (
       <div className="center-message" role="alert">
         <span>Editable comparison unavailable: {error}</span>
-        <button className="outline" onClick={props.onFallback}>
-          Open read-only view
+        <button className="outline" onClick={() => props.onFallback(/binary/i.test(error))}>
+          {/binary/i.test(error) ? "Show preview" : "Open read-only view"}
         </button>
       </div>
     );
@@ -623,37 +686,9 @@ export default function MergeEditor(props: Props) {
         : "Replace the " + sideName[other(from)] + " block with this one (Alt+" + (from === "left" ? "Right" : "Left") + ")";
   return (
     <div className="workspace merge">
-      <div className="workbar">
-        <div className="work-title">
-          <ChevronsUpDown size={16} />
-          <strong>Differences</strong>
-          <span className="count">{count.toLocaleString()}</span>
-          {note && <span className="small muted merge-note">{note}</span>}
-        </div>
-        <div className="nav-controls">
-          <span className="small muted merge-hint">Ctrl: delete · Shift: insert</span>
-          <button title="Undo (Ctrl+Z)" className="square" onClick={() => editors.current[focused.current]?.trigger("seam", "undo", null)}>
-            <Undo2 size={16} />
-          </button>
-          <button title="Redo (Ctrl+Shift+Z)" className="square" onClick={() => editors.current[focused.current]?.trigger("seam", "redo", null)}>
-            <Redo2 size={16} />
-          </button>
-          <span className="small muted">
-            {selected !== undefined && count ? Math.min(selected + 1, count) + " of " + count : count ? "" : "No differences"}
-          </span>
-          <button disabled={!count} onClick={() => go(false)} title="Previous difference (Shift+F7 / Alt+Up)">
-            <ChevronUp size={16} />
-            Previous
-          </button>
-          <button disabled={!count} onClick={() => go(true)} title="Next difference (F7 / Alt+Down)">
-            Next
-            <ChevronDown size={16} />
-          </button>
-        </div>
-      </div>
       <div className="merge-heads">
         {sides.map((side) => (
-          <div className="merge-head" key={side}>
+          <div className={"merge-head " + side} key={side}>
             <span className={"merge-path" + (docs?.[side].dirty ? " dirty" : "")} title={props.paths[side]}>
               <bdi>
                 {docs?.[side].dirty ? "● " : ""}
@@ -675,7 +710,16 @@ export default function MergeEditor(props: Props) {
             </button>
           </div>
         ))}
+        <div className="merge-nav" title={count ? count + " differences" : "No differences"}>
+          <button className="square" disabled={!count} onClick={() => go(false)} title="Previous difference (Shift+F7 / Alt+Up)">
+            <ChevronUp size={15} />
+          </button>
+          <button className="square" disabled={!count} onClick={() => go(true)} title="Next difference (F7 / Alt+Down)">
+            <ChevronDown size={15} />
+          </button>
+        </div>
       </div>
+      {note && <div className="merge-note-row">{note}</div>}
       {sides.some((side) => changed[side]) && (
         <div className="merge-alerts">
           {sides.map((side) => {

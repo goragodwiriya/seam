@@ -3,30 +3,18 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { listen } from "@tauri-apps/api/event";
-import {
-  Check,
-  ChevronDown,
-  FileDiff,
-  Folder,
-  History,
-  Monitor,
-  Moon,
-  Palette,
-  Plus,
-  Settings2,
-  Sun,
-  X,
-} from "lucide-react";
+import { FileDiff, Folder, Plus, X } from "lucide-react";
 import { api, type Paths, type Side, type Theme } from "./protocol";
+import { MenuBar, type MenuDef } from "./Menu";
 import FolderFilters, { patterns, readFilters } from "./FolderFilters";
 import Tab, {
+  type TabCommands,
   type TabInfo,
   type TabRequest,
   type TabRequestBody,
 } from "./Tab";
 import { basename, empty, native, save, saved } from "./util";
 
-type Menu = "recent" | "theme" | null;
 type Recent = [string, string];
 interface TabState extends TabInfo {
   id: number;
@@ -38,7 +26,16 @@ const blank = (id: number, request?: TabRequest): TabState => ({
   paths: empty,
   dirty: false,
   folder: false,
+  kind: "empty",
+  view: "edit",
+  editing: false,
+  selected: 0,
+  showPaths: false,
 });
+const sameInfo = (t: TabInfo, i: TabInfo) =>
+  t.paths.left === i.paths.left &&
+  t.paths.right === i.paths.right &&
+  (["dirty", "folder", "kind", "view", "editing", "selected", "showPaths"] as const).every((k) => t[k] === i[k]);
 function title(paths: Paths) {
   const [l, r] = [basename(paths.left), basename(paths.right)];
   if (!paths.left && !paths.right) return "New comparison";
@@ -59,7 +56,7 @@ export default function App() {
   );
   const activeTheme =
     theme === "system" ? (systemDark ? "dark" : "light") : theme;
-  const [menu, setMenu] = useState<Menu>(null);
+  const commands = useRef<Record<number, TabCommands>>({});
   const [history, setHistory] = useState<Recent[]>(() => {
     const stored = saved<unknown>("recent", []);
     return Array.isArray(stored)
@@ -150,17 +147,14 @@ export default function App() {
       setActive(rest[Math.min(index, rest.length - 1)].id);
   }, []);
   const onInfo = useCallback((id: number, info: TabInfo) => {
-    setTabs((ts) =>
-      ts.map((t) =>
-        t.id === id &&
-        (t.dirty !== info.dirty ||
-          t.folder !== info.folder ||
-          t.paths.left !== info.paths.left ||
-          t.paths.right !== info.paths.right)
-          ? { ...t, ...info }
-          : t,
-      ),
-    );
+    // Tabs report after every render; only a real change may update state.
+    setTabs((ts) => {
+      const i = ts.findIndex((t) => t.id === id);
+      if (i < 0 || sameInfo(ts[i], info)) return ts;
+      const next = [...ts];
+      next[i] = { ...ts[i], ...info };
+      return next;
+    });
   }, []);
   const remember = useCallback((pair: Paths) => {
     setHistory((prev) => {
@@ -231,10 +225,24 @@ export default function App() {
   }, [openPaths, request]);
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
+      const tab = tabsRef.current.find((t) => t.id === activeRef.current);
+      const cmd = commands.current[activeRef.current];
+      // Shortcuts that work without Ctrl, or that Monaco would otherwise take.
+      if (e.key === "F5" && tab?.kind === "folder") {
+        e.preventDefault();
+        cmd?.refresh();
+        return;
+      }
       if (!e.ctrlKey || e.altKey) return;
       const list = tabsRef.current;
       const i = list.findIndex((t) => t.id === activeRef.current);
-      if (e.key === "t" || e.key === "T") newTab();
+      const key = e.key.toLowerCase();
+      if (key === "o") void api.choosePaths(e.shiftKey).catch(() => {});
+      else if (key === "q") void getCurrentWindow().close().catch(() => {});
+      else if (key === "l") cmd?.togglePaths();
+      else if (key === "s" && e.shiftKey) cmd?.merge()?.saveAll();
+      else if (key === "f" && tab?.kind === "folder") cmd?.folder()?.filter();
+      else if (e.key === "t" || e.key === "T") newTab();
       else if (e.key === "w" || e.key === "W") void closeTab(activeRef.current);
       else if (e.key === "PageDown" || (e.key === "Tab" && !e.shiftKey))
         setActive(list[(i + 1) % list.length].id);
@@ -253,32 +261,119 @@ export default function App() {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  useEffect(() => {
-    if (!menu) return;
-    function down(e: PointerEvent) {
-      if (e.target instanceof Element && !e.target.closest("[data-popover]"))
-        setMenu(null);
-    }
-    function key(e: KeyboardEvent) {
-      if (e.key === "Escape") setMenu(null);
-    }
-    document.addEventListener("pointerdown", down);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", down);
-      document.removeEventListener("keydown", key);
-    };
-  }, [menu]);
-
-  const toggle = (m: Menu) => setMenu(menu === m ? null : m);
   const chooseTheme = (t: Theme) => {
     setTheme(t);
     save("theme", t);
-    setMenu(null);
   };
+  const tab = tabs.find((t) => t.id === active);
+  const cmd = () => commands.current[active];
+  const merge = () => cmd()?.merge();
+  const folder = () => cmd()?.folder();
+  const isFile = tab?.kind === "file";
+  const isFolder = tab?.kind === "folder";
+  const editing = !!tab?.editing;
+  const run = (action: string) => () => merge()?.run(action);
+  const menus: MenuDef[] = [
+    {
+      label: "File",
+      items: [
+        { label: "Open files…", shortcut: "Ctrl+O", disabled: !native, run: () => void api.choosePaths(false) },
+        { label: "Open folders…", shortcut: "Ctrl+Shift+O", disabled: !native, run: () => void api.choosePaths(true) },
+        {
+          label: "Recent",
+          items: history.map(([left, right]) => ({
+            label: basename(left) + " → " + basename(right),
+            run: () => openPaths({ left, right }),
+          })),
+        },
+        { label: "New tab", shortcut: "Ctrl+T", run: newTab },
+        "-",
+        { label: "Save", shortcut: "Ctrl+S", disabled: !editing, run: () => merge()?.save() },
+        { label: "Save Original", disabled: !editing, run: () => merge()?.save("left") },
+        { label: "Save Modified", disabled: !editing, run: () => merge()?.save("right") },
+        { label: "Save all", shortcut: "Ctrl+Shift+S", disabled: !editing, run: () => merge()?.saveAll() },
+        { label: "Export patch…", disabled: !editing, run: () => merge()?.exportPatch() },
+        "-",
+        { label: "Close tab", shortcut: "Ctrl+W", run: () => void closeTab(active) },
+        { label: "Quit", shortcut: "Ctrl+Q", disabled: !native, run: () => void getCurrentWindow().close() },
+      ],
+    },
+    {
+      label: "Edit",
+      items: [
+        { label: "Undo", shortcut: "Ctrl+Z", disabled: !editing, run: run("undo") },
+        { label: "Redo", shortcut: "Ctrl+Shift+Z", disabled: !editing, run: run("redo") },
+        "-",
+        { label: "Find…", shortcut: "Ctrl+F", disabled: !editing && !isFolder, run: isFolder ? () => folder()?.filter() : run("actions.find") },
+        { label: "Replace…", shortcut: "Ctrl+H", disabled: !editing, run: run("editor.action.startFindReplaceAction") },
+        { label: "Find next", shortcut: "F3", disabled: !editing, run: run("editor.action.nextMatchFindAction") },
+        { label: "Find previous", shortcut: "Shift+F3", disabled: !editing, run: run("editor.action.previousMatchFindAction") },
+        "-",
+        { label: "Go to line…", shortcut: "Ctrl+G", disabled: !editing, run: run("editor.action.gotoLine") },
+      ],
+    },
+    {
+      label: "View",
+      items: [
+        ...(
+          [
+            ["edit", "Edit (Meld style)"],
+            ["split", "Split (read-only, any size)"],
+            ["inline", "Inline (read-only)"],
+            ["preview", "Preview (images, binary)"],
+          ] as const
+        ).map(([v, label]) => ({
+          label,
+          checked: tab?.view === v,
+          disabled: isFolder,
+          run: () => cmd()?.setView(v),
+        })),
+        "-",
+        { label: "Diff options…", disabled: isFolder, run: () => cmd()?.toggleOptions() },
+        { label: "Path bar", shortcut: "Ctrl+L", checked: !!tab?.showPaths, run: () => cmd()?.togglePaths() },
+        { label: "Swap sides", disabled: tab?.kind === "empty", run: () => cmd()?.swap() },
+        "-",
+        {
+          label: "Theme",
+          items: (["system", "light", "dark", "monokai"] as const).map((t) => ({
+            label: t[0].toUpperCase() + t.slice(1),
+            checked: theme === t,
+            run: () => chooseTheme(t),
+          })),
+        },
+      ],
+    },
+    {
+      label: "Changes",
+      items: [
+        { label: "Next difference", shortcut: "F7", disabled: !isFile, run: () => (editing ? merge()?.next() : cmd()?.nav(true)) },
+        { label: "Previous difference", shortcut: "Shift+F7", disabled: !isFile, run: () => (editing ? merge()?.prev() : cmd()?.nav(false)) },
+        "-",
+        { label: "Copy block to Modified", shortcut: "Alt+→", disabled: !editing, run: () => merge()?.push("right") },
+        { label: "Copy block to Original", shortcut: "Alt+←", disabled: !editing, run: () => merge()?.push("left") },
+      ],
+    },
+    {
+      label: "Folder",
+      items: [
+        { label: "Copy selection to Modified", disabled: !isFolder || !tab?.selected, run: () => folder()?.copy("left") },
+        { label: "Copy selection to Original", disabled: !isFolder || !tab?.selected, run: () => folder()?.copy("right") },
+        { label: "Delete selection in Original…", danger: true, disabled: !isFolder || !tab?.selected, run: () => folder()?.remove("left") },
+        { label: "Delete selection in Modified…", danger: true, disabled: !isFolder || !tab?.selected, run: () => folder()?.remove("right") },
+        "-",
+        { label: "Select all", shortcut: "Ctrl+A", disabled: !isFolder, run: () => folder()?.selectAll() },
+        { label: "Clear selection", shortcut: "Esc", disabled: !isFolder || !tab?.selected, run: () => folder()?.clearSelection() },
+        { label: "Filter names…", shortcut: "Ctrl+F", disabled: !isFolder, run: () => folder()?.filter() },
+        "-",
+        { label: "Refresh", shortcut: "F5", disabled: !isFolder, run: () => cmd()?.refresh() },
+        { label: "Folder filters…", run: () => setEditFilters(true) },
+      ],
+    },
+  ];
   return (
     <div className="app" data-theme={activeTheme}>
       <header className="app-tools">
+        <MenuBar menus={menus} />
         <nav className="tabs" role="tablist" aria-label="Comparisons">
           {tabs.map((t) => (
             <div
@@ -321,85 +416,6 @@ export default function App() {
             <Plus size={15} />
           </button>
         </nav>
-        <div className="top-actions">
-          <button
-            onClick={() => {
-              setMenu(null);
-              setEditFilters(true);
-            }}
-          >
-            <Settings2 />
-            Folder filters
-          </button>
-          <div className="pop-anchor" data-popover>
-            <button
-              aria-expanded={menu === "recent"}
-              onClick={() => toggle("recent")}
-            >
-              <History />
-              Recent comparisons
-              <ChevronDown size={13} />
-            </button>
-            {menu === "recent" && (
-              <div className="popover recent">
-                <h3>Recent comparisons</h3>
-                {history.length ? (
-                  history.map(([left, right]) => (
-                    <button
-                      key={JSON.stringify([left, right])}
-                      title={left + " → " + right}
-                      onClick={() => {
-                        setMenu(null);
-                        openPaths({ left, right });
-                      }}
-                    >
-                      <FileDiff />
-                      <span>
-                        {basename(left)} → {basename(right)}
-                        <small>
-                          {left}
-                          <br />
-                          {right}
-                        </small>
-                      </span>
-                    </button>
-                  ))
-                ) : (
-                  <p>Completed comparisons will appear here.</p>
-                )}
-              </div>
-            )}
-          </div>
-          <span className="divider" />
-          <div className="pop-anchor" data-popover>
-            <button
-              className="square"
-              aria-label="Appearance"
-              title="Appearance"
-              aria-expanded={menu === "theme"}
-              onClick={() => toggle("theme")}
-            >
-              <Palette />
-            </button>
-            {menu === "theme" && (
-              <div className="popover theme">
-                <h3>Appearance</h3>
-                {(["system", "light", "dark", "monokai"] as const).map(
-                  (t, i) => {
-                    const Icon = [Monitor, Sun, Moon, Palette][i];
-                    return (
-                      <button key={t} onClick={() => chooseTheme(t)}>
-                        <Icon />
-                        {t[0].toUpperCase() + t.slice(1)}
-                        {theme === t && <Check className="push" />}
-                      </button>
-                    );
-                  },
-                )}
-              </div>
-            )}
-          </div>
-        </div>
       </header>
       {tabs.map((t) => (
         <Tab
@@ -415,6 +431,7 @@ export default function App() {
           onInfo={onInfo}
           onRemember={remember}
           onOpen={(pair, files) => openPaths(pair, files)}
+          commands={commands}
         />
       ))}
       {editFilters && (

@@ -163,29 +163,6 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .get_webview_window("main")
         .ok_or("Missing main window")?;
     let parent = window.gtk_window()?;
-    let container = window.default_vbox()?;
-    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    bar.set_widget_name("seam-open-bar");
-    let brand = gtk::Label::new(Some("Seam"));
-    brand.set_widget_name("seam-brand");
-    let css = gtk::CssProvider::new();
-    css.load_from_data(b"#seam-open-bar {padding: 7px 20px;} #seam-brand {background-color:#ab4727; color:white; font-weight:bold; border-radius:6px; padding:4px 10px;}")?;
-    bar.style_context()
-        .add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
-    brand
-        .style_context()
-        .add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
-    bar.pack_start(&brand, false, false, 4);
-    for (label, folders) in [("Open files…", false), ("Open folders…", true)] {
-        let button = gtk::Button::with_label(label);
-        let app = app.handle().clone();
-        let window = parent.clone();
-        button.connect_clicked(move |_| choose(&app, &window, folders, None));
-        bar.pack_start(&button, false, false, 0);
-    }
-    container.pack_start(&bar, false, false, 0);
-    container.reorder_child(&bar, 0);
-    bar.show_all();
     let state = app.state::<Launch>();
     if let Some(listener) = state.listener.lock().ok().and_then(|mut l| l.take()) {
         let handle = app.handle().clone();
@@ -201,6 +178,37 @@ pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     Ok(())
+}
+
+/// Shows the native GTK chooser for one or two files or folders; the result
+/// arrives in the page as an `open-paths` event.
+#[tauri::command]
+pub fn choose_paths(app: AppHandle, folders: bool) -> Result<(), String> {
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        if let Some(window) = handle.get_webview_window("main") {
+            if let Ok(parent) = window.gtk_window() {
+                choose(&handle, &parent, folders, None);
+            }
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Opens a file with its default application, or shows it in the file manager.
+#[tauri::command]
+pub fn open_external(path: String, reveal: bool) -> Result<(), String> {
+    let target = if reveal {
+        Path::new(&path).parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from(&path))
+    } else {
+        PathBuf::from(&path)
+    };
+    if !target.exists() {
+        return Err(format!("{} does not exist", target.display()));
+    }
+    let uri = gtk::gio::File::for_path(&target).uri();
+    gtk::gio::AppInfo::launch_default_for_uri(&uri, None::<&gtk::gio::AppLaunchContext>)
+        .map_err(|e| e.to_string())
 }
 
 /// Receives paths from later launches (file manager actions, the terminal) and

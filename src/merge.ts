@@ -150,3 +150,48 @@ export function lineEdit(model: LineModel, start: number, end: number, lines: st
     text: lines.join(eol),
   };
 }
+
+/**
+ * Unified diff (as written by `diff -u`) for the given blocks. A final empty
+ * line from a trailing newline is not treated as content.
+ */
+export function unifiedDiff(
+  a: string[],
+  b: string[],
+  chunks: Chunk[],
+  nameA: string,
+  nameB: string,
+  context = 3,
+): string {
+  const trim = (lines: string[]) => (lines.length && lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines);
+  a = trim(a);
+  b = trim(b);
+  const clamp = ([s, e]: [number, number], n: number): [number, number] => [Math.min(s, n + 1), Math.min(e, n + 1)];
+  const cs = chunks
+    .map((c) => ({ left: clamp(c.left, a.length), right: clamp(c.right, b.length) }))
+    .filter((c) => c.left[0] !== c.left[1] || c.right[0] !== c.right[1]);
+  if (!cs.length) return "";
+  const out = ["--- " + nameA, "+++ " + nameB];
+  for (let i = 0; i < cs.length; ) {
+    let j = i;
+    while (j + 1 < cs.length && cs[j + 1].left[0] - cs[j].left[1] <= 2 * context) j++;
+    const aStart = Math.max(1, cs[i].left[0] - context);
+    const bStart = Math.max(1, cs[i].right[0] - context);
+    const aEnd = Math.min(a.length + 1, cs[j].left[1] + context);
+    const bEnd = Math.min(b.length + 1, cs[j].right[1] + context);
+    const body: string[] = [];
+    let la = aStart;
+    for (let k = i; k <= j; k++) {
+      const c = cs[k];
+      for (; la < c.left[0]; la++) body.push(" " + a[la - 1]);
+      for (let x = c.left[0]; x < c.left[1]; x++) body.push("-" + a[x - 1]);
+      for (let y = c.right[0]; y < c.right[1]; y++) body.push("+" + b[y - 1]);
+      la = c.left[1];
+    }
+    for (; la < aEnd; la++) body.push(" " + a[la - 1]);
+    const range = (start: number, count: number) => (count === 0 ? start - 1 : start) + "," + count;
+    out.push("@@ -" + range(aStart, aEnd - aStart) + " +" + range(bStart, bEnd - bStart) + " @@", ...body);
+    i = j + 1;
+  }
+  return out.join("\n") + "\n";
+}

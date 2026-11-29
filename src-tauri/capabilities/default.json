@@ -6,9 +6,11 @@
   ],
   "permissions": [
     "core:default",
-    "dialog:allow-open",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
     "dialog:allow-ask",
     "dialog:allow-message",
-    "core:window:allow-destroy"
+    "dialog:allow-open",
+    "dialog:allow-save"
   ]
 }
