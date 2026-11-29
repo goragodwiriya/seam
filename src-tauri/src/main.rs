@@ -1,12 +1,13 @@
 mod desktop;
 mod edit;
 mod fileops;
+mod git;
 mod engine;
 mod exclusions;
 use exclusions::Exclusions;
 mod file;
 mod folder;
-use folder::{FolderDiff, FolderSummary, Listing, Progress, Status};
+use folder::{FolderDiff, FolderOptions, FolderSummary, Listing, Progress, Status, SyncPlan};
 use serde::Serialize;
 use std::path::Path;
 
@@ -66,6 +67,7 @@ impl Sessions {
         b: String,
         options: DiffOptions,
         folder_patterns: Option<Vec<String>>,
+        folder_options: FolderOptions,
         report: impl Fn(Progress) + Send + Sync + 'static,
     ) -> Result<Comparison, String> {
         let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
@@ -84,6 +86,7 @@ impl Sessions {
                         Path::new(&a),
                         Path::new(&b),
                         &Exclusions::compile(folder_patterns.as_deref().unwrap_or_default())?,
+                        &folder_options,
                         || !Sessions::is_latest(&latest, slot, id),
                         &report,
                     )?)))
@@ -114,6 +117,7 @@ async fn compare_paths(
     app: AppHandle,
     slot: Option<u32>,
     exclude_patterns: Option<Vec<String>>,
+    folder_options: Option<FolderOptions>,
     path_a: String,
     path_b: String,
     options: DiffOptions,
@@ -126,6 +130,7 @@ async fn compare_paths(
             path_b,
             options,
             Some(exclude_patterns.unwrap_or_default()),
+            folder_options.unwrap_or_default(),
             move |p| {
                 let _ = app.emit("scan-progress", (slot.unwrap_or(0), p));
             },
@@ -140,7 +145,7 @@ async fn compute_diff(
     options: DiffOptions,
     state: State<'_, Sessions>,
 ) -> Result<Summary, String> {
-    match state.compare(0, path_a, path_b, options, None, |_| {}).await? {
+    match state.compare(0, path_a, path_b, options, None, FolderOptions::default(), |_| {}).await? {
         Comparison::File(summary) => Ok(summary),
         Comparison::Folder(_) => Err("Expected files".into()),
     }
@@ -158,11 +163,12 @@ async fn folder_listing(
     statuses: Vec<Status>,
     collapsed: Vec<String>,
     query: Option<String>,
+    found_only: Option<bool>,
     state: State<'_, Sessions>,
 ) -> Result<Listing, String> {
     match state.get(session)? {
         Data::Folder(folder) => tauri::async_runtime::spawn_blocking(move || {
-            folder.listing(start, count, &statuses, &collapsed, query.as_deref().unwrap_or(""))
+            folder.listing(start, count, &statuses, &collapsed, query.as_deref().unwrap_or(""), found_only.unwrap_or(false))
         })
         .await
         .map_err(|e| e.to_string()),
@@ -257,11 +263,52 @@ async fn delete_entries(
         .await
         .map_err(|e| e.to_string())?
 }
+fn folder(state: &Sessions, session: u64) -> Result<Arc<FolderDiff>, String> {
+    match state.get(session)? {
+        Data::Folder(folder) => Ok(folder),
+        Data::File(_) => Err("Expected folders".into()),
+    }
+}
+#[tauri::command]
+async fn folder_search(
+    session: u64,
+    needle: String,
+    regex: bool,
+    case_sensitive: bool,
+    state: State<'_, Sessions>,
+) -> Result<usize, String> {
+    let folder = folder(&state, session)?;
+    tauri::async_runtime::spawn_blocking(move || folder.search(&needle, regex, case_sensitive))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+fn sync_plan(
+    session: u64,
+    from: folder::Side,
+    delete_extra: bool,
+    state: State<'_, Sessions>,
+) -> Result<SyncPlan, String> {
+    Ok(folder(&state, session)?.sync_plan(from, delete_extra))
+}
+#[tauri::command]
+async fn git_info(path: String) -> Result<git::GitInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || git::info(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn git_snapshot(path: String, reference: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || git::snapshot(&path, &reference))
+        .await
+        .map_err(|e| e.to_string())?
+}
 fn main() {
     let Some(launch) = desktop::Launch::claim() else {
         // Another Seam window took the paths and opened them in a new tab.
         return;
     };
+    std::thread::spawn(git::prune_snapshots);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Sessions::default())
@@ -283,6 +330,11 @@ fn main() {
             desktop::open_external,
             copy_entries,
             delete_entries,
+            folder_search,
+            sync_plan,
+            git_info,
+            git_snapshot,
+            desktop::launch_output,
             desktop::launch_paths,
             desktop::is_folder
         ])

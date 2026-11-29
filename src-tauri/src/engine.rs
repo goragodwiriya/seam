@@ -28,6 +28,9 @@ pub struct DiffOptions {
     pub ignore_case: bool,
     pub ignore_cr: bool,
     pub exclude_regex: String,
+    /// Lines that are empty or only whitespace take no part in the comparison.
+    #[serde(default)]
+    pub ignore_blank_lines: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -103,14 +106,18 @@ pub struct FileDiffService {
 }
 impl FileDiffService {
     pub fn compute(path_a: &str, path_b: &str, options: DiffOptions) -> Result<Self, String> {
-        let filter = if options.exclude_regex.is_empty() {
-            None
-        } else {
-            Some(
-                Regex::new(&options.exclude_regex)
-                    .map_err(|e| format!("Invalid line filter: {e}"))?,
-            )
+        if !options.exclude_regex.is_empty() {
+            Regex::new(&options.exclude_regex).map_err(|e| format!("Invalid line filter: {e}"))?;
+        }
+        let pattern = match (options.exclude_regex.is_empty(), options.ignore_blank_lines) {
+            (true, false) => None,
+            (true, true) => Some(r"^\s*$".to_string()),
+            (false, false) => Some(options.exclude_regex.clone()),
+            (false, true) => Some(format!(r"(?:{})|^\s*$", options.exclude_regex)),
         };
+        let filter = pattern
+            .map(|p| Regex::new(&p).map_err(|e| format!("Invalid line filter: {e}")))
+            .transpose()?;
         let open = |path: &str| {
             IndexedFile::open(Path::new(path), filter.as_ref()).map_err(|e| format!("{path}: {e}"))
         };
@@ -410,12 +417,16 @@ mod tests {
             ignore_case: true,
             ignore_cr: true,
             exclude_regex: "^#".into(),
+            ignore_blank_lines: false,
         };
-        let s = pair(b"# note\n  ONE \r\n\ntwo", b"one\n# skip\n\ntwo\n", opts).unwrap();
+        let s = pair(b"# note\n  ONE \r\n\ntwo", b"one\n# skip\n\ntwo\n", opts.clone()).unwrap();
         assert_eq!((s.rows, s.deletions, s.additions), (3, 1, 1));
         let w = s.window(0, 9, 0);
         assert_eq!((w.left[0].number, w.right[0].number), (2, 1));
         assert!(w.left[2].text.ends_with("no EOL⟩"));
+        // Blank lines drop out too when asked.
+        let blank = pair(b"a\n\n\nb\n", b"a\nb\n", DiffOptions { ignore_blank_lines: true, ..Default::default() }).unwrap();
+        assert_eq!((blank.deletions, blank.additions), (0, 0));
         assert!(pair(
             b"",
             b"",

@@ -54,8 +54,12 @@ export function computeChunks(left: string[], right: string[], options: DiffOpti
       regexError = String(e);
     }
   }
+  const blank = options.ignoreBlankLines;
+  const filtering = !!regex || blank;
   const keep = (lines: string[]) =>
-    regex ? lines.flatMap((line, i) => (regex!.test(line) ? [] : [i])) : null;
+    filtering
+      ? lines.flatMap((line, i) => ((regex && regex.test(line)) || (blank && !line.trim()) ? [] : [i]))
+      : null;
   const leftMap = keep(left);
   const rightMap = keep(right);
   const norm = normalizer(options);
@@ -67,7 +71,7 @@ export function computeChunks(left: string[], right: string[], options: DiffOpti
   };
   const a = prepare(left, leftMap);
   const b = prepare(right, rightMap);
-  const exact = !norm && !regex;
+  const exact = !norm && !filtering;
   const result = computer.computeDiff(a, b, {
     ignoreTrimWhitespace: options.whitespace === "trim",
     maxComputationTimeMs: 3000,

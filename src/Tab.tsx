@@ -30,18 +30,29 @@ import {
 import Workspace from "./Workspace";
 import Folders, { freshMemory, type FolderHandle } from "./Folders";
 import type { MergeHandle, MergeStats } from "./MergeEditor";
+import type { Merge3Paths } from "./Merge3";
+import type { Prefs } from "./prefs";
 import { bytes, empty, native, save, saved, sideName } from "./util";
 
 const MergeEditor = lazy(() => import("./MergeEditor"));
 const Preview = lazy(() => import("./Preview"));
+const Merge3 = lazy(() => import("./Merge3"));
 export type View = "edit" | "split" | "inline" | "preview";
 const sides = ["left", "right"] as const;
 /** Folder tabs rescan silently on focus only when the last scan was this quick. */
 const QUICK_SCAN_MS = 1500;
 
 /** A request from the window to this tab: open a pair, or set one side. */
+export interface PairExtras {
+  /** Three-way merge: the common ancestor and where to save the result. */
+  three?: { base: string; output?: string };
+  /** Display names instead of paths (Git revisions). */
+  labels?: Partial<Record<Side, string>>;
+  /** Sides that are temporary copies and must not be edited. */
+  readOnly?: Partial<Record<Side, boolean>>;
+}
 export type TabRequestBody =
-  | { kind: "pair"; paths: Paths; files?: boolean }
+  | ({ kind: "pair"; paths: Paths; files?: boolean } & PairExtras)
   | { kind: "assign"; side: Side; path: string };
 export type TabRequest = TabRequestBody & { seq: number };
 export interface TabInfo {
@@ -54,6 +65,10 @@ export interface TabInfo {
   editing: boolean;
   selected: number;
   showPaths: boolean;
+  three: boolean;
+  /** An open file was deleted by another program. */
+  deleted: boolean;
+  labels?: Partial<Record<Side, string>>;
 }
 /** Commands the window menus run on the visible tab. */
 export interface TabCommands {
@@ -64,6 +79,8 @@ export interface TabCommands {
   togglePaths: () => void;
   swap: () => void;
   refresh: () => void;
+  /** Reloads open files from disk, or rescans folders. */
+  reload: () => void;
   /** Next or previous difference in the read-only views. */
   nav: (forward: boolean) => void;
 }
@@ -81,6 +98,8 @@ interface Props {
   /** Opens a pair in another tab; `files` allows one side to be missing. */
   onOpen: (pair: Paths, files: boolean) => void;
   commands: React.MutableRefObject<Record<number, TabCommands>>;
+  prefs: Prefs;
+  onGit: (path: string) => void;
 }
 
 export default function Tab(props: Props) {
@@ -88,7 +107,11 @@ export default function Tab(props: Props) {
   const [paths, setPaths] = useState<Paths>(empty);
   const [draft, setDraft] = useState<Paths>(empty);
   const [filePair, setFilePair] = useState(false);
-  const [options, setOptions] = useState<DiffOptions>(defaults);
+  const [options, setOptions] = useState<DiffOptions>(() => ({ ...defaults, ...props.prefs.diff }));
+  const [extras, setExtras] = useState<PairExtras>({});
+  const extrasRef = useRef(extras);
+  extrasRef.current = extras;
+  const [deleted, setDeleted] = useState(false);
   const [filter, setFilter] = useState("");
   const [menu, setMenu] = useState(false);
   const [view, setView] = useState<View>(() => {
@@ -154,10 +177,13 @@ export default function Tab(props: Props) {
     setView(next);
     if (next !== "preview") save("view", next);
   }
-  function accept(pair: Paths, files = false) {
+  function accept(pair: Paths, files = false, more: PairExtras = {}) {
     void discardOk().then((ok) => {
       if (!ok) return;
       input.current = pair;
+      setExtras(more);
+      extrasRef.current = more;
+      setDeleted(false);
       folderMemory.current = freshMemory();
       setFilePair(files);
       setBinary(false);
@@ -186,7 +212,7 @@ export default function Tab(props: Props) {
   useEffect(() => {
     const r = props.request;
     if (!r) return;
-    if (r.kind === "pair") accept(r.paths, !!r.files);
+    if (r.kind === "pair") accept(r.paths, !!r.files, { three: r.three, labels: r.labels, readOnly: r.readOnly });
     else assign(r.side, r.path);
   }, [props.request?.seq]);
   useEffect(() => {
@@ -199,6 +225,9 @@ export default function Tab(props: Props) {
       editing,
       selected: folderStatus.selected,
       showPaths,
+      three: !!extras.three,
+      deleted,
+      labels: extras.labels,
     });
   });
   useEffect(() => {
@@ -246,6 +275,7 @@ export default function Tab(props: Props) {
       if (
         current.current.active &&
         comparisonRef.current?.kind === "folder" &&
+        current.current.prefs.folder.autoRescan &&
         scan.ms < QUICK_SCAN_MS &&
         Date.now() - scan.at > 3000 &&
         !document.hidden
@@ -264,6 +294,10 @@ export default function Tab(props: Props) {
     setCursor("");
     setError("");
     setProgress(undefined);
+    if (extrasRef.current.three) {
+      setBusy(false);
+      return;
+    }
     if (filePair && paths.left && paths.right) setMergePair(paths);
     if (!paths.left || !paths.right) {
       if (native)
@@ -287,6 +321,7 @@ export default function Tab(props: Props) {
     void api
       .compute({
         slot: id,
+        folderOptions: current.current.prefs.folder,
         pathA: paths.left,
         pathB: paths.right,
         options,
@@ -319,8 +354,10 @@ export default function Tab(props: Props) {
 
   const pairReady =
     !!mergePair && mergePair.left === paths.left && mergePair.right === paths.right;
-  const previewing = !!paths.left && !!paths.right && !folders && (binary || (view === "preview" && pairReady));
-  const editing = !previewing && view === "edit" && pairReady;
+  const merging = !!extras.three && !!paths.left && !!paths.right;
+  const previewing =
+    !merging && !!paths.left && !!paths.right && !folders && (binary || (view === "preview" && pairReady));
+  const editing = merging || (!previewing && view === "edit" && pairReady);
   const fileLoaded = !!summary || editing || previewing;
   const loaded = fileLoaded || !!folders;
   const stats = editing ? mergeStats : summary;
@@ -332,7 +369,8 @@ export default function Tab(props: Props) {
     toggleOptions: () => setMenu((m) => !m),
     togglePaths: () => setShowPaths((v) => !v),
     swap: () => accept({ left: paths.right, right: paths.left }, filePair),
-    refresh: () => (folders ? quietRefresh() : setRetry((n) => n + 1)),
+    refresh: () => (folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1)),
+    reload: () => (folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1)),
     nav: (forward) =>
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "F7", shiftKey: !forward })),
   };
@@ -536,7 +574,23 @@ export default function Tab(props: Props) {
           </div>
         )}
         <div className="viewer">
-          {previewing ? (
+          {merging ? (
+            <Suspense fallback={<div className="center-message">Opening merge…</div>}>
+              <Merge3
+                key={paths.left + "\0" + extras.three!.base + "\0" + paths.right}
+                paths={{ left: paths.left, base: extras.three!.base, right: paths.right, output: extras.three!.output } as Merge3Paths}
+                active={active}
+                theme={theme}
+                options={options}
+                prefs={props.prefs}
+                autoMerge={!!extras.three!.output}
+                onDirty={markDirty}
+                onStats={setMergeStats}
+                onCursor={cursorText}
+                handle={mergeHandle}
+              />
+            </Suspense>
+          ) : previewing ? (
             <Suspense fallback={<div className="center-message">Opening preview…</div>}>
               <Preview key={paths.left + "\0" + paths.right} paths={paths} />
             </Suspense>
@@ -556,6 +610,10 @@ export default function Tab(props: Props) {
                 onFallback={(isBinary) => (isBinary ? setBinary(true) : chooseView("split"))}
                 handle={mergeHandle}
                 onCursor={cursorText}
+                prefs={props.prefs}
+                labels={extras.labels}
+                readOnly={extras.readOnly}
+                onDeleted={setDeleted}
               />
             </Suspense>
           ) : shownError ? (
@@ -603,6 +661,7 @@ export default function Tab(props: Props) {
               refresh={quietRefresh}
               handle={folderHandle}
               onStatus={(selected, text) => setFolderStatus({ selected, text })}
+              onGit={props.onGit}
             />
           ) : summary ? (
             <Workspace
@@ -651,6 +710,7 @@ export default function Tab(props: Props) {
                 ? "Compared"
                 : "Ready"}
         </span>
+        {deleted && <span className="status-warning">File deleted on disk</span>}
         {editing && mergeStats && (
           <span>
             {mergeStats.changes
