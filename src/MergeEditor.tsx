@@ -10,6 +10,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChevronUp,
+  CircleCheck,
   Save,
 } from "lucide-react";
 import { language, monaco, themeName } from "./monaco";
@@ -135,6 +136,8 @@ export default function MergeEditor(props: Props) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [count, setCount] = useState(0);
+  /** The blocks have been computed at least once, so a count of 0 means the files match. */
+  const [diffed, setDiffed] = useState(false);
   /** The current block: the one the cursor is in, which the replace buttons act on. */
   const [selected, setSelected] = useState<number>();
   const selectedRef = useRef(selected);
@@ -268,6 +271,7 @@ export default function MergeEditor(props: Props) {
       chunks.current = result.chunks;
       computedFor.current = key;
       setCount(result.chunks.length);
+      setDiffed(true);
       setNote(
         result.regexError
           ? t("Invalid exclude regex: {error}", { error: result.regexError })
@@ -1090,6 +1094,38 @@ export default function MergeEditor(props: Props) {
         </div>
       </div>
       {note && <div className="merge-note-row">{note}</div>}
+      {ready && diffed && count === 0 && (
+        <div className="merge-same-row" role="status">
+          <CircleCheck size={15} />
+          <span>
+            {(() => {
+              const o = props.options;
+              const filtered =
+                o.whitespace !== "exact" ||
+                o.ignoreCase ||
+                o.ignoreCr ||
+                o.ignoreBlankLines ||
+                !!o.excludeRegex;
+              const same = filtered
+                ? t("Files match with these options")
+                : t("The two files are identical.");
+              const unsaved = sides.filter((s) => docs?.[s].dirty);
+              return unsaved.length
+                ? same +
+                    " " +
+                    t("Save {sides} to keep the changes.", {
+                      sides: unsaved.map((s) => names[s]).join(t(" and ")),
+                    })
+                : same;
+            })()}
+          </span>
+          {props.hasNeighbours && (
+            <button className="outline" onClick={() => void finish(true)}>
+              {t("Next file")}
+            </button>
+          )}
+        </div>
+      )}
       {sides.some((side) => changed[side]) && (
         <div className="merge-alerts">
           {sides.map((side) => {

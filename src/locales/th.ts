@@ -196,6 +196,7 @@ export const th: Record<string, string> = {
   "Next conflict": "จุดชนถัดไป",
   "Next difference": "ความต่างถัดไป",
   "Next difference (F7 / Alt+Down)": "ความต่างถัดไป (F7 / Alt+↓)",
+  "Next file": "ไฟล์ถัดไป",
   "No differences": "ไม่มีความต่าง",
   "No entries match the selected statuses": "ไม่มีรายการตรงกับสถานะที่เลือก",
   "No file on the {side} side.": "ไม่มีไฟล์ฝั่ง{side}",
@@ -292,6 +293,7 @@ export const th: Record<string, string> = {
   "Save result to": "บันทึกผลรวมไปที่",
   "Save the {side} file (Ctrl+S)": "บันทึกไฟล์{side} (Ctrl+S)",
   "Save {sides} before opening the next file?": "บันทึก{sides}ก่อนเปิดไฟล์ถัดไปหรือไม่",
+  "Save {sides} to keep the changes.": "บันทึก{sides}เพื่อเก็บการแก้ไขไว้",
   "Save {sides}?": "บันทึก{sides}หรือไม่",
   "Saves to {path}": "บันทึกไปที่ {path}",
   "Search": "ค้นหา",
@@ -340,6 +342,7 @@ export const th: Record<string, string> = {
   "The files have no differences with the current options.": "ไฟล์ไม่มีความต่างตามตัวเลือกปัจจุบัน",
   "The middle pane starts from Base. Without an output file, saving writes the result over Base. With one, non-conflicting changes are merged automatically.":
     "ช่องกลางเริ่มจาก Base ถ้าไม่ระบุไฟล์ผลลัพธ์ การบันทึกจะเขียนทับ Base ถ้าระบุ จะรวมความต่างที่ไม่ชนกันให้อัตโนมัติ",
+  "The two files are identical.": "ไฟล์ทั้งสองเหมือนกัน",
   "The {side} file changed on disk and you have unsaved edits.":
     "ไฟล์{side}บนดิสก์ถูกแก้ และคุณมีงานที่ยังไม่บันทึก",
   "The {side} file was deleted on disk. Saving recreates it.":
