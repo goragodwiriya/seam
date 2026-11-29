@@ -6,7 +6,7 @@ mod exclusions;
 use exclusions::Exclusions;
 mod file;
 mod folder;
-use folder::{Entry, FolderDiff, FolderSummary, Listing, Status};
+use folder::{FolderDiff, FolderSummary, Listing, Progress, Status};
 use serde::Serialize;
 use std::path::Path;
 
@@ -16,7 +16,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
     Arc, Mutex,
 };
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 #[derive(Clone)]
 enum Data {
@@ -66,6 +66,7 @@ impl Sessions {
         b: String,
         options: DiffOptions,
         folder_patterns: Option<Vec<String>>,
+        report: impl Fn(Progress) + Send + Sync + 'static,
     ) -> Result<Comparison, String> {
         let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
         self.latest.lock().map_err(|e| e.to_string())?.insert(slot, id);
@@ -84,6 +85,7 @@ impl Sessions {
                         Path::new(&b),
                         &Exclusions::compile(folder_patterns.as_deref().unwrap_or_default())?,
                         || !Sessions::is_latest(&latest, slot, id),
+                        &report,
                     )?)))
                 }
                 (false, false) => Ok(Data::File(Arc::new(FileDiffService::compute(
@@ -109,6 +111,7 @@ impl Sessions {
 
 #[tauri::command]
 async fn compare_paths(
+    app: AppHandle,
     slot: Option<u32>,
     exclude_patterns: Option<Vec<String>>,
     path_a: String,
@@ -123,6 +126,9 @@ async fn compare_paths(
             path_b,
             options,
             Some(exclude_patterns.unwrap_or_default()),
+            move |p| {
+                let _ = app.emit("scan-progress", (slot.unwrap_or(0), p));
+            },
         )
         .await
 }
@@ -134,21 +140,9 @@ async fn compute_diff(
     options: DiffOptions,
     state: State<'_, Sessions>,
 ) -> Result<Summary, String> {
-    match state.compare(0, path_a, path_b, options, None).await? {
+    match state.compare(0, path_a, path_b, options, None, |_| {}).await? {
         Comparison::File(summary) => Ok(summary),
         Comparison::Folder(_) => Err("Expected files".into()),
-    }
-}
-#[tauri::command]
-fn folder_page(
-    session: u64,
-    start: usize,
-    only_changes: bool,
-    state: State<'_, Sessions>,
-) -> Result<Vec<Entry>, String> {
-    match state.get(session)? {
-        Data::Folder(folder) => Ok(folder.page(start, only_changes)),
-        Data::File(_) => Err("Expected folders".into()),
     }
 }
 #[tauri::command]
@@ -160,13 +154,14 @@ fn validate_exclusions(patterns: Vec<String>) -> Result<(), String> {
 async fn folder_listing(
     session: u64,
     start: usize,
+    count: usize,
     statuses: Vec<Status>,
-    collapsed: std::collections::HashSet<usize>,
+    collapsed: Vec<String>,
     state: State<'_, Sessions>,
 ) -> Result<Listing, String> {
     match state.get(session)? {
         Data::Folder(folder) => tauri::async_runtime::spawn_blocking(move || {
-            folder.listing(start, &statuses, &collapsed)
+            folder.listing(start, count, &statuses, &collapsed)
         })
         .await
         .map_err(|e| e.to_string()),
@@ -217,6 +212,14 @@ async fn read_text(path: String) -> Result<edit::TextFile, String> {
         .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn file_stamps(paths: Vec<String>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paths.iter().map(|p| edit::file_stamp(p)).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 async fn save_text(path: String, text: String, expected: Option<String>) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || edit::save_text(&path, &text, expected.as_deref()))
         .await
@@ -261,11 +264,11 @@ fn main() {
             read_window,
             jump_diff,
             compare_paths,
-            folder_page,
             folder_listing,
             validate_exclusions,
             read_text,
             save_text,
+            file_stamps,
             copy_entries,
             delete_entries,
             desktop::launch_paths,

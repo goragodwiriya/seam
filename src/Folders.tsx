@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
@@ -16,7 +16,6 @@ import {
 import {
   api,
   type FolderEntry,
-  type FolderListing,
   type FolderStatus,
   type FolderSummary,
   type Paths,
@@ -27,7 +26,27 @@ import { statusNames } from "./FolderFilters";
 import { sideName } from "./util";
 
 /** Which sides a selected entry exists on. */
-type Picked = Record<Side, boolean>;
+export type Picked = Record<Side, boolean>;
+/** View state kept by the tab so a rescan does not lose it. */
+export interface FolderMemory {
+  collapsed: string[];
+  scrollTop: number;
+  selected: Map<string, Picked>;
+}
+export const freshMemory = (): FolderMemory => ({
+  collapsed: [],
+  scrollTop: 0,
+  selected: new Map(),
+});
+/** Rows have a fixed height so the full list can be virtualised. */
+const ROW = 30;
+const CHUNK = 400;
+const OVERSCAN = 40;
+interface Cache {
+  key: string;
+  total: number;
+  chunks: Map<number, FolderEntry[]>;
+}
 
 const dates = new Intl.DateTimeFormat(undefined, {
   dateStyle: "short",
@@ -140,77 +159,139 @@ export default function Folders({
   summary,
   paths,
   refresh,
+  refreshing,
   statuses,
   exclusions,
+  memory,
   onOpen,
 }: {
   summary: FolderSummary;
   paths: Paths;
   refresh: () => void;
+  refreshing: boolean;
   statuses: FolderStatus[];
   exclusions: string[];
+  memory: FolderMemory;
   onOpen: (pair: Paths, files: boolean) => void;
 }) {
-  const [selected, setSelected] = useState<Map<string, Picked>>(new Map());
+  const [selected, setSelectedState] = useState(memory.selected);
+  const setSelected = (next: Map<string, Picked>) => {
+    memory.selected = next;
+    setSelectedState(next);
+  };
+  const [collapsed, setCollapsedState] = useState(memory.collapsed);
   const [anchor, setAnchor] = useState<number>();
   const [working, setWorking] = useState("");
-  const [start, setStart] = useState(0);
-  const [collapsed, setCollapsed] = useState<number[]>([]);
-  const [page, setPage] = useState<FolderListing>();
   const [error, setError] = useState("");
+  const [cache, setCache] = useState<Cache>();
+  const [view, setView] = useState({ top: memory.scrollTop, height: 800 });
   const list = useRef<HTMLDivElement>(null);
+  const loading = useRef(new Set<string>());
+  const key = summary.session + "|" + statuses.join(",") + "|" + collapsed.join("\n");
+  const fresh = cache?.key === key;
+  const total = cache?.total ?? 0;
+  const first = Math.max(0, Math.floor(view.top / ROW) - OVERSCAN);
+  const last = Math.min(total, Math.ceil((view.top + view.height) / ROW) + OVERSCAN);
+  const fromChunk = Math.floor(first / CHUNK);
+  const toChunk = fresh ? Math.max(fromChunk, Math.floor(Math.max(0, last - 1) / CHUNK)) : fromChunk;
+
+  // Load the chunks around the viewport. Until the first chunk for a new
+  // scan or filter arrives, the previous rows stay on screen.
   useEffect(() => {
-    let current = true;
-    setError("");
-    api
-      .folderListing(summary.session, start, statuses, collapsed)
-      .then((result) => {
-        if (!current) return;
-        if (start > 0 && start >= result.total) {
-          setStart(Math.max(0, Math.floor((result.total - 1) / 100) * 100));
-          return;
-        }
-        setPage(result);
-      })
-      .catch((e) => {
-        if (current) setError(String(e));
-      });
-    return () => {
-      current = false;
-    };
-  }, [summary.session, start, statuses, collapsed]);
-  function go(offset: number) {
-    setStart(offset);
-    if (list.current) list.current.scrollTop = 0;
-  }
-  function toggle(id: number) {
-    setCollapsed((ids) =>
-      ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+    for (let c = fromChunk; c <= toChunk; c++) {
+      if (fresh && cache.chunks.has(c)) continue;
+      const id = key + "#" + c;
+      if (loading.current.has(id)) continue;
+      loading.current.add(id);
+      api
+        .folderListing(summary.session, c * CHUNK, CHUNK, statuses, collapsed)
+        .then((result) => {
+          setCache((prev) => {
+            const base: Cache =
+              prev?.key === key ? prev : { key, total: result.total, chunks: new Map() };
+            const chunks = new Map(base.chunks);
+            chunks.set(c, result.rows);
+            return { key, total: result.total, chunks };
+          });
+          setError("");
+        })
+        .catch((e) => setError(String(e)))
+        .finally(() => loading.current.delete(id));
+    }
+  }, [key, fromChunk, toChunk, fresh]);
+
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    el.scrollTop = memory.scrollTop;
+    const observer = new ResizeObserver(() =>
+      setView((v) => ({ ...v, height: el.clientHeight })),
     );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const frame = useRef(0);
+  const onScroll = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const el = list.current;
+      if (!el) return;
+      memory.scrollTop = el.scrollTop;
+      setView({ top: el.scrollTop, height: el.clientHeight });
+    });
+  };
+
+  const rowAt = (i: number) => cache?.chunks.get(Math.floor(i / CHUNK))?.[i % CHUNK];
+  function toggle(path: string) {
+    const next = collapsed.includes(path)
+      ? collapsed.filter((x) => x !== path)
+      : [...collapsed, path];
+    memory.collapsed = next;
+    setCollapsedState(next);
   }
   function open(path: string) {
     const join = (base: string) => base.replace(/\/$/, "") + "/" + path;
     onOpen({ left: join(paths.left), right: join(paths.right) }, true);
   }
   const picked = (e: FolderEntry): Picked => ({ left: !!e.left, right: !!e.right });
+  /** Rows [a, b], from the cache when loaded, otherwise fetched. */
+  const rowsBetween = useCallback(
+    async (a: number, b: number) => {
+      const rows: FolderEntry[] = [];
+      for (let i = a; i <= b; i++) {
+        const r = rowAt(i);
+        if (!r) {
+          const all = await api.folderListing(summary.session, a, b - a + 1, statuses, collapsed);
+          return all.rows;
+        }
+        rows.push(r);
+      }
+      return rows;
+    },
+    [cache, summary.session, statuses, collapsed],
+  );
   /** Plain click selects one row, Ctrl toggles, Shift extends from the last clicked row. */
-  function pick(index: number, e: { ctrlKey: boolean; shiftKey: boolean }, toggleOnly = false) {
-    const rows = page?.rows ?? [];
-    const entry = rows[index];
+  async function pick(index: number, e: { ctrlKey: boolean; shiftKey: boolean }, toggleOnly = false) {
+    const entry = rowAt(index);
     if (!entry) return;
-    setSelected((prev) => {
-      const next = new Map(e.ctrlKey || e.shiftKey || toggleOnly ? prev : []);
-      if (e.shiftKey && anchor !== undefined) {
-        const [a, b] = [Math.min(anchor, index), Math.max(anchor, index)];
-        for (const r of rows.slice(a, b + 1)) next.set(r.path, picked(r));
-      } else if ((e.ctrlKey || toggleOnly) && next.has(entry.path)) next.delete(entry.path);
-      else next.set(entry.path, picked(entry));
-      return next;
-    });
+    const next = new Map(e.ctrlKey || e.shiftKey || toggleOnly ? selected : []);
+    if (e.shiftKey && anchor !== undefined) {
+      const rows = await rowsBetween(Math.min(anchor, index), Math.max(anchor, index));
+      for (const r of rows) next.set(r.path, picked(r));
+    } else if ((e.ctrlKey || toggleOnly) && next.has(entry.path)) next.delete(entry.path);
+    else next.set(entry.path, picked(entry));
+    setSelected(next);
     if (!e.shiftKey) setAnchor(index);
   }
-  const pageRows = page?.rows ?? [];
-  const allOnPage = pageRows.length > 0 && pageRows.every((r) => selected.has(r.path));
+  async function selectAll(on: boolean) {
+    if (!on || !total) return setSelected(new Map());
+    try {
+      const rows = await rowsBetween(0, total - 1);
+      setSelected(new Map(rows.map((r) => [r.path, picked(r)])));
+    } catch (e) {
+      setError(String(e));
+    }
+  }
   const count = (side: Side) => [...selected.values()].filter((p) => p[side]).length;
   const describe = (items: string[]) =>
     items.length === 1 ? "“" + items[0] + "”" : items.length.toLocaleString() + " items";
@@ -238,11 +319,10 @@ export default function Folders({
           title: "Copy incomplete",
           kind: "error",
         }).catch(() => {});
-      finish();
     } catch (e) {
       setError(String(e));
-      setWorking("");
     }
+    finish();
   }
   async function remove(side: Side) {
     const items = [...selected].filter(([, p]) => p[side]).map(([path]) => path);
@@ -272,18 +352,63 @@ export default function Folders({
             }).catch(() => {});
         }
       }
-      finish();
     } catch (e) {
       setError(String(e));
-      setWorking("");
     }
+    finish();
   }
   function finish() {
     setWorking("");
     setSelected(new Map());
     refresh();
   }
-  const total = page?.total ?? 0;
+
+  const rows: JSX.Element[] = [];
+  for (let index = first; index < last; index++) {
+    const entry = rowAt(index);
+    if (!entry) {
+      rows.push(
+        <tr key={"pending-" + index} className="tree-row pending">
+          <td colSpan={8} />
+        </tr>,
+      );
+      continue;
+    }
+    const props = {
+      entry,
+      closed: collapsed.includes(entry.path),
+      toggle: () => toggle(entry.path),
+      open: () => open(entry.path),
+    };
+    const isSelected = selected.has(entry.path);
+    rows.push(
+      <tr
+        key={entry.path}
+        className={"tree-row " + entry.status + (isSelected ? " selected" : "")}
+        aria-selected={isSelected}
+        data-path={entry.path}
+        onClick={(e) => {
+          if ((e.target as Element).closest("button, input, a")) return;
+          void pick(index, e);
+        }}
+      >
+        <td className="pick-cell">
+          <input
+            type="checkbox"
+            aria-label={"Select " + entry.path}
+            checked={isSelected}
+            onChange={() => {}}
+            onClick={(e) => void pick(index, e, true)}
+          />
+        </td>
+        <SideCells {...props} side="left" />
+        <td className="tree-divider" title={entry.detail ?? statusNames[entry.status]}>
+          <span className={"entry-status " + entry.status}>{statusNames[entry.status]}</span>
+        </td>
+        <SideCells {...props} side="right" />
+      </tr>,
+    );
+  }
   return (
     <section className="folder-results">
       <div className="workbar">
@@ -292,6 +417,7 @@ export default function Folders({
             {summary.differences.toLocaleString()} differing{" "}
             {summary.differences === 1 ? "entry" : "entries"}
           </strong>
+          <span className="muted small">{total.toLocaleString()} rows</span>
           {summary.excluded > 0 && (
             <span
               className="muted small"
@@ -350,29 +476,27 @@ export default function Folders({
             </>
           )}
           {working && <span className="small muted">{working}</span>}
-          <button onClick={refresh} disabled={!!working}>
-            <RefreshCw size={14} />
+          <button onClick={refresh} disabled={!!working || refreshing} title="Scan both folders again">
+            <RefreshCw size={14} className={refreshing ? "spinner" : undefined} />
             Refresh
           </button>
         </div>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className="folder-error">{error}</p>}
       <div
         className="folder-list"
         ref={list}
         tabIndex={-1}
+        onScroll={onScroll}
         onKeyDown={(e) => {
           if (e.key === "Escape") setSelected(new Map());
           else if (e.key === "a" && e.ctrlKey) {
             e.preventDefault();
-            setSelected(new Map(pageRows.map((r) => [r.path, picked(r)])));
+            void selectAll(true);
           }
         }}
       >
-        <table
-          className="paired-tree"
-          aria-label="Side-by-side folder comparison"
-        >
+        <table className="paired-tree" aria-label="Side-by-side folder comparison" aria-rowcount={total}>
           <colgroup>
             <col className="pick-col" />
             <col className="name-col" />
@@ -388,17 +512,9 @@ export default function Folders({
               <th className="pick-cell" rowSpan={2}>
                 <input
                   type="checkbox"
-                  aria-label="Select all rows on this page"
-                  checked={allOnPage}
-                  onChange={(e) =>
-                    setSelected((prev) => {
-                      const next = new Map(prev);
-                      for (const r of pageRows)
-                        if (e.target.checked) next.set(r.path, picked(r));
-                        else next.delete(r.path);
-                      return next;
-                    })
-                  }
+                  aria-label="Select all rows"
+                  checked={total > 0 && selected.size >= total}
+                  onChange={(e) => void selectAll(e.target.checked)}
                 />
               </th>
               <th colSpan={3} scope="colgroup" title={paths.left}>
@@ -422,54 +538,20 @@ export default function Folders({
             </tr>
           </thead>
           <tbody>
-            {page?.rows.map((entry, index) => {
-              const props = {
-                entry,
-                closed: collapsed.includes(entry.id),
-                toggle: () => toggle(entry.id),
-                open: () => open(entry.path),
-              };
-              return (
-                <tr
-                  key={entry.id}
-                  className={
-                    "tree-row " + entry.status + (selected.has(entry.path) ? " selected" : "")
-                  }
-                  aria-selected={selected.has(entry.path)}
-                  data-path={entry.path}
-                  onClick={(e) => {
-                    if ((e.target as Element).closest("button, input, a")) return;
-                    pick(index, e);
-                  }}
-                >
-                  <td className="pick-cell">
-                    <input
-                      type="checkbox"
-                      aria-label={"Select " + entry.path}
-                      checked={selected.has(entry.path)}
-                      onChange={() => {}}
-                      onClick={(e) => pick(index, e, true)}
-                    />
-                  </td>
-                  <SideCells {...props} side="left" />
-                  <td className="tree-divider">
-                    <span
-                      className={"entry-status " + entry.status}
-                      title={entry.detail ?? statusNames[entry.status]}
-                    >
-                      {statusNames[entry.status]}
-                    </span>
-                    {entry.detail && (
-                      <small className="entry-detail">{entry.detail}</small>
-                    )}
-                  </td>
-                  <SideCells {...props} side="right" />
-                </tr>
-              );
-            })}
+            {first > 0 && (
+              <tr className="spacer" aria-hidden="true">
+                <td colSpan={8} style={{ height: first * ROW }} />
+              </tr>
+            )}
+            {rows}
+            {last < total && (
+              <tr className="spacer" aria-hidden="true">
+                <td colSpan={8} style={{ height: (total - last) * ROW }} />
+              </tr>
+            )}
           </tbody>
         </table>
-        {page && total === 0 && (
+        {fresh && total === 0 && (
           <div className="empty-state">
             <h2>
               {!summary.total
@@ -482,28 +564,6 @@ export default function Folders({
             </h2>
           </div>
         )}
-      </div>
-      <div className="workbar">
-        <span>
-          {total
-            ? (start + 1).toLocaleString() +
-              "–" +
-              Math.min(total, start + 100).toLocaleString() +
-              " of " +
-              total.toLocaleString()
-            : "0 entries"}
-        </span>
-        <div className="nav-controls">
-          <button disabled={!start} onClick={() => go(start - 100)}>
-            Previous page
-          </button>
-          <button
-            disabled={start + 100 >= total}
-            onClick={() => go(start + 100)}
-          >
-            Next page
-          </button>
-        </div>
       </div>
     </section>
   );
