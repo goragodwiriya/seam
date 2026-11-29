@@ -71,14 +71,20 @@ export default function Preview({ paths }: { paths: Paths }) {
         .readBytes(paths[side], limit)
         .then((buffer) => {
           const data = new Uint8Array(buffer);
-          const url = kind === "binary" ? undefined : URL.createObjectURL(new Blob([data], { type: mime(paths[side]) }));
+          const url =
+            kind === "binary"
+              ? undefined
+              : URL.createObjectURL(new Blob([data], { type: mime(paths[side]) }));
           if (url) urls.push(url);
           if (alive) setFiles((f) => ({ ...f, [side]: { data, url } }));
         })
         .catch((e) => {
           const text = String(e);
           if (alive)
-            setFiles((f) => ({ ...f, [side]: { error: text, missing: /no such file|not found/i.test(text) } }));
+            setFiles((f) => ({
+              ...f,
+              [side]: { error: text, missing: /no such file|not found/i.test(text) },
+            }));
         });
     }
     return () => {
@@ -109,7 +115,11 @@ export default function Preview({ paths }: { paths: Paths }) {
             </button>
           </div>
         )}
-        <span className={"preview-verdict" + (identical ? " same" : identical === false ? " differ" : "")}>
+        <span
+          className={
+            "preview-verdict" + (identical ? " same" : identical === false ? " differ" : "")
+          }
+        >
           {identical === undefined
             ? t("Loading…")
             : identical
@@ -129,7 +139,9 @@ export default function Preview({ paths }: { paths: Paths }) {
                 <bdi title={paths[side]}>{paths[side]}</bdi>
                 {files[side]?.data && (
                   <span className="small muted">
-                    {files[side]!.width ? files[side]!.width + "×" + files[side]!.height + " · " : ""}
+                    {files[side]!.width
+                      ? files[side]!.width + "×" + files[side]!.height + " · "
+                      : ""}
                     {kind === "binary" && files[side]!.data!.length >= limit
                       ? t("first {size}", { size: bytes(limit) })
                       : bytes(files[side]!.data!.length)}
@@ -156,7 +168,11 @@ export default function Preview({ paths }: { paths: Paths }) {
               </header>
               <div className="preview-body">
                 {files[side]?.error ? (
-                  <p className="muted">{files[side]!.missing ? t("No file on the {side} side.", { side: sideName[side] }) : tError(files[side]!.error)}</p>
+                  <p className="muted">
+                    {files[side]!.missing
+                      ? t("No file on the {side} side.", { side: sideName[side] })
+                      : tError(files[side]!.error)}
+                  </p>
                 ) : !files[side] ? (
                   <p className="muted">{t("Loading…")}</p>
                 ) : kind === "image" ? (
@@ -177,7 +193,10 @@ export default function Preview({ paths }: { paths: Paths }) {
                 ) : kind === "video" ? (
                   <video controls src={files[side]!.url} />
                 ) : (
-                  <Hex data={files[side]!.data!} other={files[side === "left" ? "right" : "left"]?.data} />
+                  <Hex
+                    data={files[side]!.data!}
+                    other={files[side === "left" ? "right" : "left"]?.data}
+                  />
                 )}
               </div>
             </section>
@@ -194,7 +213,11 @@ function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
   const [text, setText] = useState(t("Loading…"));
   useEffect(() => {
     if (!left?.url || !right?.url) {
-      setText(left?.error || right?.error ? t("Both images are needed for a difference view.") : t("Loading…"));
+      setText(
+        left?.error || right?.error
+          ? t("Both images are needed for a difference view.")
+          : t("Loading…"),
+      );
       return;
     }
     let alive = true;
@@ -210,7 +233,10 @@ function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
         if (!alive || !canvas.current) return;
         if (a.naturalWidth !== b.naturalWidth || a.naturalHeight !== b.naturalHeight) {
           setText(
-            t("Sizes differ: {a} and {b}", { a: a.naturalWidth + "×" + a.naturalHeight, b: b.naturalWidth + "×" + b.naturalHeight }),
+            t("Sizes differ: {a} and {b}", {
+              a: a.naturalWidth + "×" + a.naturalHeight,
+              b: b.naturalWidth + "×" + b.naturalHeight,
+            }),
           );
           return;
         }
@@ -233,7 +259,10 @@ function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
         let changed = 0;
         for (let i = 0; i < pa.length; i += 4) {
           const differs =
-            pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2] || pa[i + 3] !== pb[i + 3];
+            pa[i] !== pb[i] ||
+            pa[i + 1] !== pb[i + 1] ||
+            pa[i + 2] !== pb[i + 2] ||
+            pa[i + 3] !== pb[i + 3];
           if (differs) {
             changed++;
             result.data.set([230, 40, 40, 255], i);
@@ -246,7 +275,10 @@ function ImageDiff({ left, right }: { left?: Loaded; right?: Loaded }) {
         const share = (changed / (w * h)) * 100;
         setText(
           changed
-            ? t("{n} pixels differ ({share}%)", { n: changed, share: share.toFixed(share < 1 ? 2 : 1) })
+            ? t("{n} pixels differ ({share}%)", {
+                n: changed,
+                share: share.toFixed(share < 1 ? 2 : 1),
+              })
             : t("Pixels are identical"),
         );
       })
@@ -272,7 +304,11 @@ function Hex({ data, other }: { data: Uint8Array; other?: Uint8Array }) {
     let ascii = "";
     for (let i = off; i < off + 16; i++) {
       if (i >= data.length) {
-        cells.push(<span key={i} className="hex-byte">{"  "}</span>);
+        cells.push(
+          <span key={i} className="hex-byte">
+            {"  "}
+          </span>,
+        );
         continue;
       }
       const differs = other !== undefined && other[i] !== data[i];

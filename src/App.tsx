@@ -45,9 +45,19 @@ const sameInfo = (x: TabInfo, i: TabInfo) =>
   x.paths.left === i.paths.left &&
   x.paths.right === i.paths.right &&
   x.labels?.left === i.labels?.left &&
-  (["dirty", "folder", "kind", "view", "editing", "selected", "showPaths", "three", "deleted"] as const).every(
-    (k) => x[k] === i[k],
-  );
+  (
+    [
+      "dirty",
+      "folder",
+      "kind",
+      "view",
+      "editing",
+      "selected",
+      "showPaths",
+      "three",
+      "deleted",
+    ] as const
+  ).every((k) => x[k] === i[k]);
 function title(paths: Paths, x?: { three: boolean; labels?: Partial<Record<Side, string>> }) {
   if (x?.three) return t("Merge {name}", { name: basename(paths.right) });
   if (x?.labels?.left) return basename(paths.right) + " ↔ " + x.labels.left.split(" · ")[0];
@@ -60,22 +70,23 @@ function title(paths: Paths, x?: { three: boolean; labels?: Partial<Record<Side,
 export default function App() {
   const [folderFilters, setFolderFilters] = useState(readFilters);
   const [editFilters, setEditFilters] = useState(false);
-  const [exclusions, setExclusions] = useState(() =>
-    patterns(folderFilters.rules),
-  );
+  const [exclusions, setExclusions] = useState(() => patterns(folderFilters.rules));
   const [exclusionsVersion, setExclusionsVersion] = useState(0);
   const [theme, setTheme] = useState<Theme>(() => saved("theme", "system"));
   const [systemDark, setSystemDark] = useState(
     () => matchMedia("(prefers-color-scheme: dark)").matches,
   );
-  const activeTheme =
-    theme === "system" ? (systemDark ? "dark" : "light") : theme;
+  const activeTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
   const commands = useRef<Record<number, TabCommands>>({});
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const [systemLocale, setSystemLocale] = useState("");
   const [, setShownLang] = useState(lang());
   useEffect(() => {
-    if (native) void api.systemLocale().then(setSystemLocale).catch(() => {});
+    if (native)
+      void api
+        .systemLocale()
+        .then(setSystemLocale)
+        .catch(() => {});
   }, []);
   // Every component reads the language at render, so a state change re-renders the window.
   useEffect(() => {
@@ -97,9 +108,7 @@ export default function App() {
       ? stored
           .filter(
             (v): v is Recent =>
-              Array.isArray(v) &&
-              v.length === 2 &&
-              v.every((p) => typeof p === "string"),
+              Array.isArray(v) && v.length === 2 && v.every((p) => typeof p === "string"),
           )
           .slice(0, 8)
       : [];
@@ -117,11 +126,7 @@ export default function App() {
   const request = useCallback(
     (id: number, r: TabRequestBody) =>
       setTabs((ts) =>
-        ts.map((x) =>
-          x.id === id
-            ? { ...x, request: { ...r, seq: ++seq.current } }
-            : x,
-        ),
+        ts.map((x) => (x.id === id ? { ...x, request: { ...r, seq: ++seq.current } } : x)),
       ),
     [],
   );
@@ -130,10 +135,7 @@ export default function App() {
     (pair: Paths, files = false, extras: PairExtras = {}) => {
       const list = tabsRef.current;
       const same = list.find(
-        (x) =>
-          pair.left &&
-          x.paths.left === pair.left &&
-          x.paths.right === pair.right,
+        (x) => pair.left && x.paths.left === pair.left && x.paths.right === pair.right,
       );
       if (same) {
         setActive(same.id);
@@ -177,8 +179,7 @@ export default function App() {
     let rest = list.filter((x) => x.id !== id);
     if (!rest.length) rest = [blank(nextId.current++)];
     setTabs(rest);
-    if (activeRef.current === id)
-      setActive(rest[Math.min(index, rest.length - 1)].id);
+    if (activeRef.current === id) setActive(rest[Math.min(index, rest.length - 1)].id);
   }, []);
   const onInfo = useCallback((id: number, info: TabInfo) => {
     // Tabs report after every render; only a real change may update state.
@@ -208,7 +209,9 @@ export default function App() {
     // Three paths open a three-way merge (local, base, remote), as git mergetool passes them.
     const launch = (p: string[], output?: string | null) => {
       if (p.length === 3)
-        openPaths({ left: p[0], right: p[2] }, true, { three: { base: p[1], output: output || undefined } });
+        openPaths({ left: p[0], right: p[2] }, true, {
+          three: { base: p[1], output: output || undefined },
+        });
       else if (p[0]) openPaths(pair(p));
     };
     void Promise.all([api.launch(), api.launchOutput()])
@@ -225,9 +228,7 @@ export default function App() {
         return;
       }
       const side =
-        payload.position.x / window.devicePixelRatio < window.innerWidth / 2
-          ? "left"
-          : "right";
+        payload.position.x / window.devicePixelRatio < window.innerWidth / 2 ? "left" : "right";
       if (payload.type === "drop") {
         setHover(undefined);
         if (payload.paths.length >= 2)
@@ -244,22 +245,18 @@ export default function App() {
       const unsaved = tabsRef.current.filter((x) => x.dirty).length;
       if (
         unsaved &&
-        !(await ask(
-          t("{n} tab(s) have unsaved changes. Close Seam anyway?", { n: unsaved }),
-          {
-            title: t("Unsaved changes"),
-            kind: "warning",
-            okLabel: t("Close without saving"),
-            cancelLabel: t("Cancel"),
-          },
-        ).catch(() => false))
+        !(await ask(t("{n} tab(s) have unsaved changes. Close Seam anyway?", { n: unsaved }), {
+          title: t("Unsaved changes"),
+          kind: "warning",
+          okLabel: t("Close without saving"),
+          cancelLabel: t("Cancel"),
+        }).catch(() => false))
       )
         e.preventDefault();
     });
     return () => {
       alive = false;
-      for (const off of [opened, drops, close])
-        void off.then((f) => f()).catch(() => {});
+      for (const off of [opened, drops, close]) void off.then((f) => f()).catch(() => {});
     };
   }, [openPaths, request]);
   useEffect(() => {
@@ -277,10 +274,14 @@ export default function App() {
       const i = list.findIndex((x) => x.id === activeRef.current);
       const key = e.key.toLowerCase();
       if (key === "o") void api.choosePaths(e.shiftKey, lang()).catch(() => {});
-      else if (key === "q") void getCurrentWindow().close().catch(() => {});
+      else if (key === "q")
+        void getCurrentWindow()
+          .close()
+          .catch(() => {});
       else if (key === "l") cmd?.togglePaths();
       else if (key === "s" && e.shiftKey) cmd?.merge()?.saveAll();
-      else if (key === "f" && tab?.kind === "folder") (e.shiftKey ? cmd?.folder()?.search() : cmd?.folder()?.filter());
+      else if (key === "f" && tab?.kind === "folder")
+        e.shiftKey ? cmd?.folder()?.search() : cmd?.folder()?.filter();
       else if (key === "g" && e.shiftKey) setGitFor(gitTarget());
       else if (key === ",") setEditPrefs(true);
       else if (e.key === "x" || e.key === "T") newTab();
@@ -326,8 +327,18 @@ export default function App() {
     {
       label: t("File"),
       items: [
-        { label: t("Open files…"), shortcut: "Ctrl+O", disabled: !native, run: () => void api.choosePaths(false, lang()) },
-        { label: t("Open folders…"), shortcut: "Ctrl+Shift+O", disabled: !native, run: () => void api.choosePaths(true, lang()) },
+        {
+          label: t("Open files…"),
+          shortcut: "Ctrl+O",
+          disabled: !native,
+          run: () => void api.choosePaths(false, lang()),
+        },
+        {
+          label: t("Open folders…"),
+          shortcut: "Ctrl+Shift+O",
+          disabled: !native,
+          run: () => void api.choosePaths(true, lang()),
+        },
         {
           label: t("Recent"),
           items: history.map(([left, right]) => ({
@@ -337,18 +348,45 @@ export default function App() {
         },
         { label: t("New tab"), shortcut: "Ctrl+T", run: newTab },
         "-",
-        { label: t("Compare with Git revision…"), shortcut: "Ctrl+Shift+G", disabled: !native, run: () => setGitFor(gitTarget()) },
+        {
+          label: t("Compare with Git revision…"),
+          shortcut: "Ctrl+Shift+G",
+          disabled: !native,
+          run: () => setGitFor(gitTarget()),
+        },
         { label: t("Three-way merge…"), disabled: !native, run: () => setMergeOpen(true) },
         "-",
         { label: t("Save"), shortcut: "Ctrl+S", disabled: !editing, run: () => merge()?.save() },
-        { label: t("Save Original"), disabled: !editing || !!tab?.three, run: () => merge()?.save("left") },
-        { label: t("Save Modified"), disabled: !editing || !!tab?.three, run: () => merge()?.save("right") },
-        { label: t("Save all"), shortcut: "Ctrl+Shift+S", disabled: !editing, run: () => merge()?.saveAll() },
-        { label: t("Export patch…"), disabled: !editing || !!tab?.three, run: () => merge()?.exportPatch() },
+        {
+          label: t("Save Original"),
+          disabled: !editing || !!tab?.three,
+          run: () => merge()?.save("left"),
+        },
+        {
+          label: t("Save Modified"),
+          disabled: !editing || !!tab?.three,
+          run: () => merge()?.save("right"),
+        },
+        {
+          label: t("Save all"),
+          shortcut: "Ctrl+Shift+S",
+          disabled: !editing,
+          run: () => merge()?.saveAll(),
+        },
+        {
+          label: t("Export patch…"),
+          disabled: !editing || !!tab?.three,
+          run: () => merge()?.exportPatch(),
+        },
         { label: t("Reload from disk"), disabled: !editing, run: () => cmd()?.reload() },
         "-",
         { label: t("Close tab"), shortcut: "Ctrl+W", run: () => void closeTab(active) },
-        { label: t("Quit"), shortcut: "Ctrl+Q", disabled: !native, run: () => void getCurrentWindow().close() },
+        {
+          label: t("Quit"),
+          shortcut: "Ctrl+Q",
+          disabled: !native,
+          run: () => void getCurrentWindow().close(),
+        },
       ],
     },
     {
@@ -357,12 +395,37 @@ export default function App() {
         { label: t("Undo"), shortcut: "Ctrl+Z", disabled: !editing, run: run("undo") },
         { label: t("Redo"), shortcut: "Ctrl+Shift+Z", disabled: !editing, run: run("redo") },
         "-",
-        { label: t("Find…"), shortcut: "Ctrl+F", disabled: !editing && !isFolder, run: isFolder ? () => folder()?.filter() : run("actions.find") },
-        { label: t("Replace…"), shortcut: "Ctrl+H", disabled: !editing, run: run("editor.action.startFindReplaceAction") },
-        { label: t("Find next"), shortcut: "F3", disabled: !editing, run: run("editor.action.nextMatchFindAction") },
-        { label: t("Find previous"), shortcut: "Shift+F3", disabled: !editing, run: run("editor.action.previousMatchFindAction") },
+        {
+          label: t("Find…"),
+          shortcut: "Ctrl+F",
+          disabled: !editing && !isFolder,
+          run: isFolder ? () => folder()?.filter() : run("actions.find"),
+        },
+        {
+          label: t("Replace…"),
+          shortcut: "Ctrl+H",
+          disabled: !editing,
+          run: run("editor.action.startFindReplaceAction"),
+        },
+        {
+          label: t("Find next"),
+          shortcut: "F3",
+          disabled: !editing,
+          run: run("editor.action.nextMatchFindAction"),
+        },
+        {
+          label: t("Find previous"),
+          shortcut: "Shift+F3",
+          disabled: !editing,
+          run: run("editor.action.previousMatchFindAction"),
+        },
         "-",
-        { label: t("Go to line…"), shortcut: "Ctrl+G", disabled: !editing, run: run("editor.action.gotoLine") },
+        {
+          label: t("Go to line…"),
+          shortcut: "Ctrl+G",
+          disabled: !editing,
+          run: run("editor.action.gotoLine"),
+        },
         "-",
         { label: t("Preferences…"), shortcut: "Ctrl+,", run: () => setEditPrefs(true) },
       ],
@@ -385,8 +448,17 @@ export default function App() {
         })),
         "-",
         { label: t("Diff options…"), disabled: isFolder, run: () => cmd()?.toggleOptions() },
-        { label: t("Path bar"), shortcut: "Ctrl+L", checked: !!tab?.showPaths, run: () => cmd()?.togglePaths() },
-        { label: t("Swap sides"), disabled: tab?.kind === "empty" || !!tab?.three, run: () => cmd()?.swap() },
+        {
+          label: t("Path bar"),
+          shortcut: "Ctrl+L",
+          checked: !!tab?.showPaths,
+          run: () => cmd()?.togglePaths(),
+        },
+        {
+          label: t("Swap sides"),
+          disabled: tab?.kind === "empty" || !!tab?.three,
+          run: () => cmd()?.swap(),
+        },
         {
           label: t("Refresh"),
           shortcut: "F5",
@@ -407,8 +479,18 @@ export default function App() {
     {
       label: t("Changes"),
       items: [
-        { label: t("Next difference"), shortcut: "F7", disabled: !isFile, run: () => (editing ? merge()?.next() : cmd()?.nav(true)) },
-        { label: t("Previous difference"), shortcut: "Shift+F7", disabled: !isFile, run: () => (editing ? merge()?.prev() : cmd()?.nav(false)) },
+        {
+          label: t("Next difference"),
+          shortcut: "F7",
+          disabled: !isFile,
+          run: () => (editing ? merge()?.next() : cmd()?.nav(true)),
+        },
+        {
+          label: t("Previous difference"),
+          shortcut: "Shift+F7",
+          disabled: !isFile,
+          run: () => (editing ? merge()?.prev() : cmd()?.nav(false)),
+        },
         "-",
         {
           label: tab?.three ? t("Take Local block") : t("Copy block to Modified"),
@@ -423,23 +505,73 @@ export default function App() {
           run: () => merge()?.push("left"),
         },
         "-",
-        { label: t("Next conflict"), disabled: !tab?.three, run: () => merge()?.nextConflict?.(true) },
-        { label: t("Previous conflict"), disabled: !tab?.three, run: () => merge()?.nextConflict?.(false) },
-        { label: t("Merge all non-conflicting changes"), disabled: !tab?.three, run: () => merge()?.mergeAll?.() },
+        {
+          label: t("Next conflict"),
+          disabled: !tab?.three,
+          run: () => merge()?.nextConflict?.(true),
+        },
+        {
+          label: t("Previous conflict"),
+          disabled: !tab?.three,
+          run: () => merge()?.nextConflict?.(false),
+        },
+        {
+          label: t("Merge all non-conflicting changes"),
+          disabled: !tab?.three,
+          run: () => merge()?.mergeAll?.(),
+        },
       ],
     },
     {
       label: t("Folder"),
       items: [
-        { label: t("Copy selection to Modified"), disabled: !isFolder || !tab?.selected, run: () => folder()?.copy("left") },
-        { label: t("Copy selection to Original"), disabled: !isFolder || !tab?.selected, run: () => folder()?.copy("right") },
-        { label: t("Delete selection in Original…"), danger: true, disabled: !isFolder || !tab?.selected, run: () => folder()?.remove("left") },
-        { label: t("Delete selection in Modified…"), danger: true, disabled: !isFolder || !tab?.selected, run: () => folder()?.remove("right") },
+        {
+          label: t("Copy selection to Modified"),
+          disabled: !isFolder || !tab?.selected,
+          run: () => folder()?.copy("left"),
+        },
+        {
+          label: t("Copy selection to Original"),
+          disabled: !isFolder || !tab?.selected,
+          run: () => folder()?.copy("right"),
+        },
+        {
+          label: t("Delete selection in Original…"),
+          danger: true,
+          disabled: !isFolder || !tab?.selected,
+          run: () => folder()?.remove("left"),
+        },
+        {
+          label: t("Delete selection in Modified…"),
+          danger: true,
+          disabled: !isFolder || !tab?.selected,
+          run: () => folder()?.remove("right"),
+        },
         "-",
-        { label: t("Select all"), shortcut: "Ctrl+A", disabled: !isFolder, run: () => folder()?.selectAll() },
-        { label: t("Clear selection"), shortcut: "Esc", disabled: !isFolder || !tab?.selected, run: () => folder()?.clearSelection() },
-        { label: t("Filter names…"), shortcut: "Ctrl+F", disabled: !isFolder, run: () => folder()?.filter() },
-        { label: t("Search in file contents…"), shortcut: "Ctrl+Shift+F", disabled: !isFolder, run: () => folder()?.search() },
+        {
+          label: t("Select all"),
+          shortcut: "Ctrl+A",
+          disabled: !isFolder,
+          run: () => folder()?.selectAll(),
+        },
+        {
+          label: t("Clear selection"),
+          shortcut: "Esc",
+          disabled: !isFolder || !tab?.selected,
+          run: () => folder()?.clearSelection(),
+        },
+        {
+          label: t("Filter names…"),
+          shortcut: "Ctrl+F",
+          disabled: !isFolder,
+          run: () => folder()?.filter(),
+        },
+        {
+          label: t("Search in file contents…"),
+          shortcut: "Ctrl+Shift+F",
+          disabled: !isFolder,
+          run: () => folder()?.search(),
+        },
         "-",
         {
           label: t("Show"),
@@ -451,8 +583,16 @@ export default function App() {
           })),
         },
         "-",
-        { label: t("Sync Original → Modified…"), disabled: !isFolder, run: () => folder()?.sync("left") },
-        { label: t("Sync Modified → Original…"), disabled: !isFolder, run: () => folder()?.sync("right") },
+        {
+          label: t("Sync Original → Modified…"),
+          disabled: !isFolder,
+          run: () => folder()?.sync("left"),
+        },
+        {
+          label: t("Sync Modified → Original…"),
+          disabled: !isFolder,
+          run: () => folder()?.sync("right"),
+        },
         "-",
         { label: t("Refresh"), shortcut: "F5", disabled: !isFolder, run: () => cmd()?.refresh() },
         { label: t("Folder filters…"), run: () => setEditFilters(true) },
@@ -472,9 +612,7 @@ export default function App() {
               aria-selected={x.id === active}
               className={"tab" + (x.id === active ? " active" : "")}
               title={
-                x.paths.left || x.paths.right
-                  ? x.paths.left + "\n" + x.paths.right
-                  : undefined
+                x.paths.left || x.paths.right ? x.paths.left + "\n" + x.paths.right : undefined
               }
               onClick={() => setActive(x.id)}
               onAuxClick={(e) => e.button === 1 && void closeTab(x.id)}
@@ -536,7 +674,8 @@ export default function App() {
           value={prefs}
           onClose={() => setEditPrefs(false)}
           onApply={(next) => {
-            if (JSON.stringify(next.folder) !== JSON.stringify(prefs.folder)) setExclusionsVersion((v) => v + 1);
+            if (JSON.stringify(next.folder) !== JSON.stringify(prefs.folder))
+              setExclusionsVersion((v) => v + 1);
             savePrefs(next);
             setPrefs(next);
             setEditPrefs(false);
@@ -558,7 +697,9 @@ export default function App() {
           onClose={() => setMergeOpen(false)}
           onOpen={(local, base, remote, output) => {
             setMergeOpen(false);
-            openPaths({ left: local, right: remote }, true, { three: { base, output: output || undefined } });
+            openPaths({ left: local, right: remote }, true, {
+              three: { base, output: output || undefined },
+            });
           }}
         />
       )}

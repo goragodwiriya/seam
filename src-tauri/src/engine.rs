@@ -419,13 +419,26 @@ mod tests {
             exclude_regex: "^#".into(),
             ignore_blank_lines: false,
         };
-        let s = pair(b"# note\n  ONE \r\n\ntwo", b"one\n# skip\n\ntwo\n", opts.clone()).unwrap();
+        let s = pair(
+            b"# note\n  ONE \r\n\ntwo",
+            b"one\n# skip\n\ntwo\n",
+            opts.clone(),
+        )
+        .unwrap();
         assert_eq!((s.rows, s.deletions, s.additions), (3, 1, 1));
         let w = s.window(0, 9, 0);
         assert_eq!((w.left[0].number, w.right[0].number), (2, 1));
         assert!(w.left[2].text.ends_with("no EOL⟩"));
         // Blank lines drop out too when asked.
-        let blank = pair(b"a\n\n\nb\n", b"a\nb\n", DiffOptions { ignore_blank_lines: true, ..Default::default() }).unwrap();
+        let blank = pair(
+            b"a\n\n\nb\n",
+            b"a\nb\n",
+            DiffOptions {
+                ignore_blank_lines: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert_eq!((blank.deletions, blank.additions), (0, 0));
         assert!(pair(
             b"",

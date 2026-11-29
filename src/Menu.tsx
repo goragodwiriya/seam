@@ -121,7 +121,9 @@ export function MenuBar({ menus }: { menus: MenuDef[] }) {
           >
             {m.label}
           </button>
-          {open === i && <MenuList items={m.items} close={close} style={{ top: "100%", left: 0 }} />}
+          {open === i && (
+            <MenuList items={m.items} close={close} style={{ top: "100%", left: 0 }} />
+          )}
         </div>
       ))}
     </nav>

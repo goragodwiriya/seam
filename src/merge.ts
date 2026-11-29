@@ -36,7 +36,12 @@ function normalizer(options: DiffOptions) {
 }
 
 /** Maps a 1-based exclusive range in filtered line space back to real lines. */
-function unfilter(map: number[] | null, total: number, start: number, end: number): [number, number] {
+function unfilter(
+  map: number[] | null,
+  total: number,
+  start: number,
+  end: number,
+): [number, number] {
   if (!map) return [start, end];
   const at = (i: number) => (i - 1 < map.length ? map[i - 1] + 1 : total + 1);
   if (end > start) return [at(start), map[end - 2] + 2];
@@ -58,7 +63,9 @@ export function computeChunks(left: string[], right: string[], options: DiffOpti
   const filtering = !!regex || blank;
   const keep = (lines: string[]) =>
     filtering
-      ? lines.flatMap((line, i) => ((regex && regex.test(line)) || (blank && !line.trim()) ? [] : [i]))
+      ? lines.flatMap((line, i) =>
+          (regex && regex.test(line)) || (blank && !line.trim()) ? [] : [i],
+        )
       : null;
   const leftMap = keep(left);
   const rightMap = keep(right);
@@ -78,8 +85,18 @@ export function computeChunks(left: string[], right: string[], options: DiffOpti
     computeMoves: false,
   });
   const chunks = result.changes.map((c): Chunk => {
-    const l = unfilter(leftMap, left.length, c.original.startLineNumber, c.original.endLineNumberExclusive);
-    const r = unfilter(rightMap, right.length, c.modified.startLineNumber, c.modified.endLineNumberExclusive);
+    const l = unfilter(
+      leftMap,
+      left.length,
+      c.original.startLineNumber,
+      c.original.endLineNumberExclusive,
+    );
+    const r = unfilter(
+      rightMap,
+      right.length,
+      c.modified.startLineNumber,
+      c.modified.endLineNumberExclusive,
+    );
     return {
       left: l,
       right: r,
@@ -129,7 +146,13 @@ export interface LineModel {
  * Builds the edit that replaces lines [start, end) with `lines` (each without
  * its line break). Handles insertions, deletions and edits at end of file.
  */
-export function lineEdit(model: LineModel, start: number, end: number, lines: string[], eol: string) {
+export function lineEdit(
+  model: LineModel,
+  start: number,
+  end: number,
+  lines: string[],
+  eol: string,
+) {
   const count = model.getLineCount();
   if (end <= count) {
     return {
@@ -150,7 +173,12 @@ export function lineEdit(model: LineModel, start: number, end: number, lines: st
     };
   }
   return {
-    range: { startLineNumber: 1, startColumn: 1, endLineNumber: count, endColumn: model.getLineMaxColumn(count) },
+    range: {
+      startLineNumber: 1,
+      startColumn: 1,
+      endLineNumber: count,
+      endColumn: model.getLineMaxColumn(count),
+    },
     text: lines.join(eol),
   };
 }
@@ -167,10 +195,14 @@ export function unifiedDiff(
   nameB: string,
   context = 3,
 ): string {
-  const trim = (lines: string[]) => (lines.length && lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines);
+  const trim = (lines: string[]) =>
+    lines.length && lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines;
   a = trim(a);
   b = trim(b);
-  const clamp = ([s, e]: [number, number], n: number): [number, number] => [Math.min(s, n + 1), Math.min(e, n + 1)];
+  const clamp = ([s, e]: [number, number], n: number): [number, number] => [
+    Math.min(s, n + 1),
+    Math.min(e, n + 1),
+  ];
   const cs = chunks
     .map((c) => ({ left: clamp(c.left, a.length), right: clamp(c.right, b.length) }))
     .filter((c) => c.left[0] !== c.left[1] || c.right[0] !== c.right[1]);
@@ -194,7 +226,10 @@ export function unifiedDiff(
     }
     for (; la < aEnd; la++) body.push(" " + a[la - 1]);
     const range = (start: number, count: number) => (count === 0 ? start - 1 : start) + "," + count;
-    out.push("@@ -" + range(aStart, aEnd - aStart) + " +" + range(bStart, bEnd - bStart) + " @@", ...body);
+    out.push(
+      "@@ -" + range(aStart, aEnd - aStart) + " +" + range(bStart, bEnd - bStart) + " @@",
+      ...body,
+    );
     i = j + 1;
   }
   return out.join("\n") + "\n";

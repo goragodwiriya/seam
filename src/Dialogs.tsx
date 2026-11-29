@@ -41,7 +41,9 @@ function PathField({
           className="square"
           title={t("Browse")}
           onClick={async () => {
-            const picked = await open({ multiple: false, directory, title: label }).catch(() => null);
+            const picked = await open({ multiple: false, directory, title: label }).catch(
+              () => null,
+            );
             if (typeof picked === "string") onChange(picked);
           }}
         >
@@ -90,7 +92,10 @@ export function GitDialog({
     try {
       const snapshot = await api.gitSnapshot(path, reference);
       const shown = reference.length > 12 ? reference.slice(0, 12) : reference;
-      onCompare({ left: snapshot, right: path }, { left: shown + " · " + (info?.rel || basename(path)) });
+      onCompare(
+        { left: snapshot, right: path },
+        { left: shown + " · " + (info?.rel || basename(path)) },
+      );
     } catch (e) {
       setError(tError(e));
       setBusy(false);
@@ -103,7 +108,12 @@ export function GitDialog({
     ["Recent commits touching this path", ["commit"]],
   ];
   return (
-    <dialog className="filters-dialog small-dialog" ref={ref} onCancel={onClose} aria-labelledby="git-title">
+    <dialog
+      className="filters-dialog small-dialog"
+      ref={ref}
+      onCancel={onClose}
+      aria-labelledby="git-title"
+    >
       <div className="filter-heading">
         <h2 id="git-title">{t("Compare with Git revision")}</h2>
         <button aria-label={t("Close")} onClick={onClose}>
@@ -117,7 +127,9 @@ export function GitDialog({
           <select value={reference} disabled={!info} onChange={(e) => setReference(e.target.value)}>
             {info &&
               groups.map(([title, kinds]) => {
-                const refs = info.refs.filter((r) => kinds.includes(r.kind) && (r.name !== "HEAD" || title === "Branches"));
+                const refs = info.refs.filter(
+                  (r) => kinds.includes(r.kind) && (r.name !== "HEAD" || title === "Branches"),
+                );
                 return (
                   refs.length > 0 && (
                     <optgroup key={title} label={t(title)}>
@@ -134,10 +146,13 @@ export function GitDialog({
         </label>
         {info && (
           <p className="small muted">
-            {t("Repository {root} · on {branch}. The revision opens on the left as a read-only copy.", {
-              root: info.root,
-              branch: info.branch || t("detached HEAD"),
-            })}
+            {t(
+              "Repository {root} · on {branch}. The revision opens on the left as a read-only copy.",
+              {
+                root: info.root,
+                branch: info.branch || t("detached HEAD"),
+              },
+            )}
           </p>
         )}
         {error && <p className="filter-error">{error}</p>}
@@ -163,7 +178,12 @@ export function MergeDialog({
   const ref = useModal();
   const [f, setF] = useState({ local: "", base: "", remote: "", output: "" });
   return (
-    <dialog className="filters-dialog small-dialog" ref={ref} onCancel={onClose} aria-labelledby="merge-title">
+    <dialog
+      className="filters-dialog small-dialog"
+      ref={ref}
+      onCancel={onClose}
+      aria-labelledby="merge-title"
+    >
       <div className="filter-heading">
         <h2 id="merge-title">{t("Three-way merge")}</h2>
         <button aria-label={t("Close")} onClick={onClose}>
@@ -171,12 +191,31 @@ export function MergeDialog({
         </button>
       </div>
       <div className="filters-body">
-        <PathField label="Local (yours)" value={f.local} onChange={(local) => setF({ ...f, local })} />
-        <PathField label="Base (common ancestor)" value={f.base} onChange={(base) => setF({ ...f, base })} />
-        <PathField label="Remote (theirs)" value={f.remote} onChange={(remote) => setF({ ...f, remote })} />
-        <PathField label="Save result to" optional value={f.output} onChange={(output) => setF({ ...f, output })} />
+        <PathField
+          label="Local (yours)"
+          value={f.local}
+          onChange={(local) => setF({ ...f, local })}
+        />
+        <PathField
+          label="Base (common ancestor)"
+          value={f.base}
+          onChange={(base) => setF({ ...f, base })}
+        />
+        <PathField
+          label="Remote (theirs)"
+          value={f.remote}
+          onChange={(remote) => setF({ ...f, remote })}
+        />
+        <PathField
+          label="Save result to"
+          optional
+          value={f.output}
+          onChange={(output) => setF({ ...f, output })}
+        />
         <p className="small muted">
-          {t("The middle pane starts from Base. Without an output file, saving writes the result over Base. With one, non-conflicting changes are merged automatically.")}
+          {t(
+            "The middle pane starts from Base. Without an output file, saving writes the result over Base. With one, non-conflicting changes are merged automatically.",
+          )}
         </p>
       </div>
       <div className="filter-footer">

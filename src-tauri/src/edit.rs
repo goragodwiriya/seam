@@ -85,8 +85,8 @@ pub fn read_text(path: &str) -> Result<TextFile, String> {
     if bytes[..bytes.len().min(8192)].contains(&0) {
         return Err("Binary file detected".into());
     }
-    let text = String::from_utf8(bytes)
-        .map_err(|_| "Only valid UTF-8 text can be edited".to_string())?;
+    let text =
+        String::from_utf8(bytes).map_err(|_| "Only valid UTF-8 text can be edited".to_string())?;
     let crlf_count = text.matches("\r\n").count();
     let lf_count = text.matches('\n').count() - crlf_count;
     Ok(TextFile {
@@ -105,9 +105,16 @@ pub fn read_text(path: &str) -> Result<TextFile, String> {
 pub fn save_text(path: &str, text: &str, expected: Option<&str>) -> Result<String, String> {
     let target: PathBuf = fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
     if let Some(expected) = expected {
-        let current = if target.exists() { stamp(&target)? } else { String::new() };
-        if current != expected && !(current.is_empty() && !expected.is_empty()) {
-            return Err(format!("CONFLICT:{} changed on disk since it was opened.", path));
+        let current = if target.exists() {
+            stamp(&target)?
+        } else {
+            String::new()
+        };
+        if current != expected && (!current.is_empty() || expected.is_empty()) {
+            return Err(format!(
+                "CONFLICT:{} changed on disk since it was opened.",
+                path
+            ));
         }
     }
     if let Some(parent) = target.parent() {
@@ -164,7 +171,9 @@ mod tests {
         save_text(path, "hello", Some("")).unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "hello");
         // Someone else created it in the meantime: ask first.
-        assert!(save_text(path, "again", Some("")).unwrap_err().starts_with("CONFLICT:"));
+        assert!(save_text(path, "again", Some(""))
+            .unwrap_err()
+            .starts_with("CONFLICT:"));
     }
 
     #[test]

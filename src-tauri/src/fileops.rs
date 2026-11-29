@@ -50,12 +50,23 @@ fn root(path: &str) -> Result<PathBuf, String> {
 fn keep_times(path: &Path, meta: &fs::Metadata) -> io::Result<()> {
     let c = CString::new(path.as_os_str().as_bytes())?;
     let times = [
-        libc::timespec { tv_sec: meta.atime(), tv_nsec: meta.atime_nsec() },
-        libc::timespec { tv_sec: meta.mtime(), tv_nsec: meta.mtime_nsec() },
+        libc::timespec {
+            tv_sec: meta.atime(),
+            tv_nsec: meta.atime_nsec(),
+        },
+        libc::timespec {
+            tv_sec: meta.mtime(),
+            tv_nsec: meta.mtime_nsec(),
+        },
     ];
     // SAFETY: `c` is a valid NUL-terminated path and `times` holds two timespecs.
     let rc = unsafe {
-        libc::utimensat(libc::AT_FDCWD, c.as_ptr(), times.as_ptr(), libc::AT_SYMLINK_NOFOLLOW)
+        libc::utimensat(
+            libc::AT_FDCWD,
+            c.as_ptr(),
+            times.as_ptr(),
+            libc::AT_SYMLINK_NOFOLLOW,
+        )
     };
     if rc == 0 {
         Ok(())
@@ -109,13 +120,20 @@ fn copy_tree(src: &Path, dst: &Path, rel: &Path, skip: &Exclusions, report: &mut
         Ok(())
     })();
     if let Err(e) = result {
-        report.failed.push((rel.to_string_lossy().into_owned(), e.to_string()));
+        report
+            .failed
+            .push((rel.to_string_lossy().into_owned(), e.to_string()));
     }
 }
 
 /// Copies each selected entry from `from` to the same relative path under `to`,
 /// overwriting files and merging into existing folders. Excluded names are skipped.
-pub fn copy_entries(from: &str, to: &str, rels: &[String], exclude: &[String]) -> Result<Report, String> {
+pub fn copy_entries(
+    from: &str,
+    to: &str,
+    rels: &[String],
+    exclude: &[String],
+) -> Result<Report, String> {
     let (from, to) = (root(from)?, root(to)?);
     let skip = Exclusions::compile(exclude)?;
     let mut report = Report::default();
@@ -123,7 +141,9 @@ pub fn copy_entries(from: &str, to: &str, rels: &[String], exclude: &[String]) -
         let (src, dst) = (from.join(&rel), to.join(&rel));
         if let Some(parent) = dst.parent() {
             if let Err(e) = fs::create_dir_all(parent) {
-                report.failed.push((rel.to_string_lossy().into_owned(), e.to_string()));
+                report
+                    .failed
+                    .push((rel.to_string_lossy().into_owned(), e.to_string()));
                 continue;
             }
         }
@@ -182,7 +202,10 @@ mod tests {
         .unwrap();
         assert!(report.failed.is_empty(), "{:?}", report.failed);
         assert_eq!(fs::read_to_string(b.join("dir/sub/x.txt")).unwrap(), "x");
-        assert_eq!(fs::read_link(b.join("dir/sub/link")).unwrap(), PathBuf::from("x.txt"));
+        assert_eq!(
+            fs::read_link(b.join("dir/sub/link")).unwrap(),
+            PathBuf::from("x.txt")
+        );
         assert!(!b.join("dir/sub/node_modules").exists());
         assert_eq!(fs::read_to_string(b.join("dir/keep")).unwrap(), "kept");
         assert_eq!(fs::read_to_string(b.join("swap")).unwrap(), "file now");
@@ -199,7 +222,12 @@ mod tests {
         fs::create_dir_all(tmp.path().join("d/e")).unwrap();
         fs::write(tmp.path().join("f"), "").unwrap();
         let root = tmp.path().to_str().unwrap();
-        let report = delete_entries(root, &["d".into(), "d/e".into(), "f".into(), "gone".into()], true).unwrap();
+        let report = delete_entries(
+            root,
+            &["d".into(), "d/e".into(), "f".into(), "gone".into()],
+            true,
+        )
+        .unwrap();
         assert_eq!(report.done, 2);
         assert!(!tmp.path().join("d").exists() && !tmp.path().join("f").exists());
         assert!(delete_entries(root, &["../x".into()], true).is_err());

@@ -3,3 +3,6 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 release/
+
+# Local design notes, not part of the project
+/Master_Prompt_*.pdf

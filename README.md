@@ -1,224 +1,135 @@
 # Seam
 
-Seam เป็นโปรแกรมเดสก์ท็อปสำหรับเปรียบเทียบไฟล์และโฟลเดอร์บน Ubuntu Linux ใช้ Tauri v2, Rust, React, TypeScript, Tailwind CSS และ Monaco Diff Editor ตัวโปรแกรมบรรจุ editor, worker และไวยากรณ์สำหรับไฮไลต์โค้ดมากกว่า 80 ภาษาไว้ในแพ็กเกจ จึงเปิดไฟล์ในเครื่องและทำงานแบบออฟไลน์ได้
+**Fast file and folder comparison for Linux, with Meld-style editing.**
 
-## ติดตั้งและเปิดใช้งาน
+[ภาษาไทย](README.th.md) · [Download](https://github.com/goragodwiriya/seam/releases/latest) · [Changelog](CHANGELOG.md)
 
-ถ้าเครื่องมี GTK 3 และ WebKitGTK 4.1 อยู่แล้ว เปิดตัวโปรแกรมที่สร้างไว้ได้ทันทีจากโฟลเดอร์โปรเจกต์
+Seam compares files and folders side by side. You can edit both sides, copy changes across with one click, merge three versions, and compare against any Git revision. It handles gigabyte-sized files and folder trees with tens of thousands of entries without freezing, and it works fully offline.
 
-```bash
-./release/seam
-```
+![Editing a comparison: curved links join each changed block, with arrows to copy blocks across](docs/images/edit.png)
 
-แพ็กเกจที่สร้างไว้เป็นรุ่น amd64 สำหรับระบบตระกูล Ubuntu 24.04 ที่มี WebKitGTK 4.1 รันคำสั่งจากโฟลเดอร์โปรเจกต์
+## Features
 
-```bash
-sudo apt install ./release/Seam_0.10.0_amd64.deb
-seam
-```
+- **Edit view in the style of Meld.** Both panes are editable. Curved links join changed blocks, and arrows copy a block across. Hold **Ctrl** to delete a block or **Shift** to insert it below the other side's block. Differences update as you type, and every action can be undone.
+- **Large files.** The read-only **Split** and **Inline** views stream any file size from a memory-mapped snapshot. A pair of 1 GiB files opens in under 2 seconds.
+- **Folder comparison.** The whole tree is shown as one list, with no pages. Seam reports scan progress and lets you cancel. Selected files and folders can be copied in either direction or moved to the Trash, either side can be synced to match the other, and you can filter by name or search file contents.
+- **Smart equality options.** Files can count as *Equivalent* when they differ only in line endings, whitespace, letter case or blank lines. A quick mode trusts equal size and modification time.
+- **Git.** Compare a file or folder with HEAD, a branch, a tag or a recent commit.
+- **Three-way merge** with conflict highlighting and one-click "merge all non-conflicting changes". It also works as a `git mergetool`.
+- **Previews** for images (side by side, or a pixel difference), audio, video, and a hex view for other binary files.
+- **Comfortable to use.** One window with tabs, a menu bar, find and replace, unified patch export, and detection of files changed or deleted by other programs. Themes include Light, Dark and Monokai, and the interface is available in English and Thai.
+- **File manager integration.** Right-click actions are installed for Nemo and GNOME Files (Nautilus).
 
-เปิดจากเมนูแอปพลิเคชัน หรือส่งพาธสองไฟล์ขณะเรียกโปรแกรม พาธแรกคือไฟล์ต้นฉบับและพาธที่สองคือไฟล์ที่แก้ไข
+<p>
+  <img src="docs/images/folders.png" alt="Folder comparison" width="49%">
+  <img src="docs/images/merge.png" alt="Three-way merge" width="49%">
+</p>
 
-```bash
-seam "./before/config.ts" "./after/config.ts"
-```
+## Install
 
-- ใช้ **File → Open files…** (Ctrl+O) หรือ **Browse** ในแท็บว่างเพื่อเลือกไฟล์ วางไฟล์ลงบนครึ่งซ้ายหรือขวาของหน้าต่าง หรือพิมพ์พาธแล้วกด Enter วางสองไฟล์พร้อมกันเพื่อเปิดเป็นคู่
-- เลือกมุมมองจากเมนู **View** (Edit, Split, Inline, Preview) กด **F7** หรือ **Alt+↓** เพื่อไปจุดแก้ไขถัดไป และ **Shift+F7** หรือ **Alt+↑** เพื่อย้อนกลับ ปุ่มนำทางจะวนเมื่อถึงปลายไฟล์
-- ใช้แถบสีแนวตั้งขอบขวาเพื่อข้ามไปยังตำแหน่งใดก็ได้ในผลเปรียบเทียบ เส้นสีแดงหมายถึงการลบ สีเขียวหมายถึงการเพิ่ม ส่วน minimap ภายใน Monaco แสดงรายละเอียดของช่วงที่เปิดอยู่
-- **View → Diff options…** เลือกเทียบ whitespace ตรงตัว ตัดเฉพาะหัวท้าย หรือข้ามทั้งหมดได้ รวมถึงข้ามตัวพิมพ์เล็กใหญ่ ข้าม CR และตัดบรรทัดที่ตรงกับ regex ออกจากทั้งสองฝั่ง Regex ตรวจเนื้อหาดิบก่อนปรับข้อความตามตัวเลือกอื่น เมื่อเปิดตัวเลือก หน้าจอแสดงข้อความที่ใช้เปรียบเทียบและยังคงเลขบรรทัดของไฟล์ต้นทาง
-- แถบล่างแสดงจำนวนบรรทัดที่เพิ่มและลบ encoding และ line ending ของสองไฟล์ พร้อมตำแหน่งเคอร์เซอร์ในข้อความที่แสดง หากบรรทัดยาว ให้ระบุไบต์ในช่อง **Long lines** เพื่อดูช่วงถัดไป การข้ามไปยังจุดแก้ไขบนบรรทัดยาวจะเปิดช่วงไบต์ที่เริ่มต่างกันในบรรทัดคู่แรก
-- **View → Theme** เลือก System, Light, Dark หรือ Monokai **File → Recent** เก็บพาธของ 8 คู่ล่าสุดที่เปรียบเทียบสำเร็จไว้ในเครื่อง
-
-## แก้ไขและคัดลอกบล็อกแบบ Meld
-
-มุมมองเริ่มต้นคือ **Edit** ซึ่งเปิดสองไฟล์เป็น editor ที่แก้ไขได้ทั้งสองฝั่ง โดยมีแถบเชื่อมตรงกลางลากเส้นโค้งจับคู่บล็อกที่ต่างกัน สีฟ้าคือบล็อกที่ถูกแก้ สีเขียวคือบล็อกที่มีเพียงฝั่งเดียว ใช้ได้กับไฟล์ข้อความ UTF-8 ที่ไม่เกิน 32 MiB ไฟล์ที่ใหญ่กว่าหรือ encoding อื่นให้ใช้มุมมอง **Split** หรือ **Inline** ซึ่งอ่านอย่างเดียวและเปิดไฟล์ขนาดใดก็ได้
-
-- ปุ่ม **→** ที่ขอบซ้ายของแถบกลางจะคัดลอกบล็อกฝั่งซ้ายไปแทนบล็อกคู่กันฝั่งขวา ปุ่ม **←** ที่ขอบขวาจะคัดลอกจากขวาไปซ้าย
-- กด **Ctrl** ค้างไว้ ปุ่มจะเปลี่ยนเป็น **×** เพื่อลบบล็อกจากฝั่งนั้น กด **Shift** ค้างไว้ ปุ่มจะเปลี่ยนเป็น **แทรก** ซึ่งต่อบล็อกไว้ใต้บล็อกของอีกฝั่งโดยไม่ลบของเดิม
-- **Alt+→** และ **Alt+←** ส่งบล็อกที่เคอร์เซอร์อยู่ไปยังฝั่งขวาหรือซ้าย **F7**, **Shift+F7** และ **Alt+↓/↑** ใช้ข้ามไปบล็อกถัดไปหรือก่อนหน้า
-- การเลื่อนสองฝั่งสัมพันธ์กันตามบล็อก ผลเปรียบเทียบคำนวณใหม่ทุกครั้งที่พิมพ์ และ **Diff options** (whitespace, case, CR, regex) ใช้กับมุมมองนี้ด้วย
-- ทุกการคัดลอก ลบ และพิมพ์เลิกทำได้ด้วย **Ctrl+Z** ในฝั่งนั้น ชื่อไฟล์ที่มี **●** คือมีการแก้ที่ยังไม่บันทึก บันทึกด้วยปุ่มรูปแผ่นดิสก์ **Ctrl+S** ในฝั่งที่โฟกัสอยู่ หรือ **File → Save all** (Ctrl+Shift+S)
-- **Edit → Find… / Replace…** (Ctrl+F / Ctrl+H) ค้นหาและแทนที่ในฝั่งที่โฟกัสอยู่ รองรับ regex ตัวพิมพ์เล็กใหญ่ และทั้งคำ **F3 / Shift+F3** ไปผลถัดไป/ก่อนหน้า **Ctrl+G** ไปบรรทัด
-- **File → Export patch…** บันทึกความต่างของคู่นี้เป็นไฟล์ `.diff` แบบ unified ใช้กับ `patch` หรือ `git apply` ได้
-- ไฟล์ที่เปิดอยู่ถูกตรวจทุก 2 วินาทีและทุกครั้งที่กลับมาที่หน้าต่าง (stat อย่างเดียว ใช้ได้บน network share) ฝั่งที่ยังไม่ได้แก้จะโหลดเนื้อหาใหม่ทันทีโดยคงตำแหน่งเลื่อนและ undo ฝั่งที่มีงานค้างจะแสดงแถบให้เลือก **Reload from disk** หรือ **Keep my version** ถ้าเลือกเก็บของตัวเอง การบันทึกครั้งต่อไปจะถามก่อนเขียนทับ
-- ผลเปรียบเทียบของไฟล์รวมกันเกิน 20,000 บรรทัดคำนวณใน Web Worker ระหว่างพิมพ์ หน้าจอจึงไม่ค้าง ส่วนการกดปุ่มบล็อกจะคำนวณให้ตรงกับข้อความล่าสุดก่อนเสมอ
-- การบันทึกเขียนไฟล์ชั่วคราวในโฟลเดอร์เดียวกันแล้วเปลี่ยนชื่อทับ โดยคงสิทธิ์ไฟล์เดิมและ line ending (LF/CRLF) เดิม ถ้าไฟล์ถูกแก้จากภายนอกหลังเปิด แอปจะถามก่อนเขียนทับ และถ้ามีงานที่ยังไม่บันทึก แอปจะถามก่อนเปลี่ยนคู่ไฟล์หรือปิดหน้าต่าง
-
-## คลิกขวาเพื่อเปรียบเทียบ
-
-1. คลิกขวาที่ไฟล์หรือโฟลเดอร์แรก แล้วเลือก **เปรียบเทียบด้วย Seam** เพื่อจำเป็นต้นฉบับ
-2. ไปยังรายการที่สอง ซึ่งอยู่คนละโฟลเดอร์ได้ คลิกขวาแล้วเลือก **เปรียบเทียบกับ “ชื่อรายการแรก” (Seam)** เพื่อเปิดเปรียบเทียบทันที ฝั่งซ้ายคือต้นฉบับ ฝั่งขวาคือรายการที่สอง เมนูนี้ใช้กับไฟล์คู่กับไฟล์ หรือโฟลเดอร์คู่กับโฟลเดอร์ที่ต่างรายการกัน
-3. หากต้องการเปลี่ยนต้นฉบับ ให้เลือก **เปรียบเทียบด้วย Seam** ที่รายการใหม่อีกครั้ง หากรายการทั้งคู่อยู่ในหน้าต่างเดียวกัน จะเลือกด้วย Ctrl+คลิก แล้วใช้ **เปรียบเทียบรายการที่เลือกด้วย Seam** ได้เช่นเดิม
-
-แพ็กเกจ Debian ติดตั้งเมนูสำหรับ Nemo และส่วนขยายสำหรับ GNOME Files (Nautilus 43+ พร้อม `python3-nautilus`) ส่วนขยาย Nautilus จะโหลดเมื่อเปิดตัวจัดการไฟล์ในเซสชันใหม่ หากใช้ไฟล์ executable จากโปรเจกต์ ติดตั้งหรืออัปเดตเมนูให้บัญชีปัจจุบันด้วยคำสั่งด้านล่าง สคริปต์จะคัดลอก executable ไปที่ `$XDG_DATA_HOME/seam/bin/seam` และลงทะเบียนเมนูของบัญชีนั้น ค่าเริ่มต้นของ data home คือ `~/.local/share` [เอกสารส่วนขยาย GNOME Files](https://gnome.pages.gitlab.gnome.org/nautilus-python/nautilus-python-overview.html)
+Download `Seam_<version>_amd64.deb` from the [latest release](https://github.com/goragodwiriya/seam/releases/latest) and install it. The package targets Ubuntu 24.04 and derivatives (Linux Mint 22, Pop!_OS 24.04 and others) on x86-64, and it needs WebKitGTK 4.1.
 
 ```bash
-python3 integration/install-user.py
+sudo apt install ./Seam_1.0.0_amd64.deb
 ```
 
-## เมนูและการแสดงตัวอย่าง
+Open **Seam** from the application menu, or run it from a terminal:
 
-ปุ่มทั้งหมดอยู่ในแถบเมนู **File, Edit, View, Changes, Folder** ข้างแท็บ เมื่อเปิดเปรียบเทียบแล้ว ช่องพาธจะถูกซ่อนเพื่อให้พื้นที่กับไฟล์ เปิดกลับด้วย **View → Path bar** (Ctrl+L) ชื่อไฟล์เต็มแสดงที่หัวของแต่ละฝั่ง ปุ่ม ▲▼ ตรงกลางใช้ไปความต่างก่อนหน้า/ถัดไป และสถานะ จำนวนความต่าง +/− อยู่ที่แถบล่าง
+```bash
+seam                                  # empty window
+seam old.txt new.txt                  # compare two files
+seam ~/project-v1 ~/project-v2        # compare two folders
+seam LOCAL BASE REMOTE --output OUT   # three-way merge
+```
 
-ไฟล์ที่อ่านเป็นข้อความไม่ได้ (รูปภาพ เสียง วิดีโอ และไฟล์ไบนารีอื่น) จะเปิดในมุมมอง **Preview** เอง หรือเลือกจาก **View → Preview**
-- รูปภาพ (PNG, JPEG, GIF, WebP, BMP, ICO, AVIF, SVG) แสดงคู่กันพร้อมขนาดพิกเซล โหมด **Difference** ไฮไลต์พิกเซลที่ต่างเป็นสีแดงและบอกจำนวน
-- เสียงและวิดีโอเล่นได้ในแต่ละฝั่ง (ขึ้นกับ codec ของ GStreamer ในเครื่อง)
-- ไฟล์อื่นแสดง hex 16 KiB แรก โดยไฮไลต์ไบต์ที่ต่าง และบอกว่าไฟล์เหมือนกันทุกไบต์หรือไม่ ทุกฝั่งมีปุ่มเปิดด้วยแอปปกติของระบบหรือเปิดโฟลเดอร์ที่เก็บไฟล์
+Want to try it straight away? This repository ships sample files:
 
-## Git, 3-way merge และ Sync
+```bash
+seam docs/demo/shop-v1 docs/demo/shop-v2
+seam docs/demo/merge/local.js docs/demo/merge/base.js docs/demo/merge/remote.js
+```
 
-- **File → Compare with Git revision…** (Ctrl+Shift+G) หรือคลิกขวาแถวในมุมมองโฟลเดอร์ เลือกไฟล์หรือโฟลเดอร์ใน repository แล้วเลือก HEAD, branch, remote branch, tag หรือ commit ล่าสุด 30 รายการที่แตะพาธนั้น Seam ดึงเนื้อหาของ revision ไปไว้ใน `$TMPDIR/seam-git-<uid>` (ลบเองเมื่อเกิน 1 วัน) แล้วเปิดเทียบ ฝั่ง revision เป็นสำเนาอ่านอย่างเดียว ไฟล์ที่ไม่มีใน revision นั้นจะเป็นไฟล์ว่าง
-- **File → Three-way merge…** หรือส่งสามพาธ `seam LOCAL BASE REMOTE [--output MERGED]` แสดง Local | ผลรวม | Remote แบบ Meld บล็อกที่ทั้งสองฝั่งแก้ทับกันเป็นสีแดง (conflict) ลูกศรนำบล็อกจากฝั่งนั้นเข้าผลรวม Shift แทรกต่อท้าย Ctrl ลบบล็อกในผลรวม **Changes → Merge all non-conflicting changes** รวมทุกบล็อกที่ไม่ชนกัน (ทำให้เองเมื่อมี `--output`) และ **Next/Previous conflict** ไปยังจุดที่ต้องตัดสินใจ บันทึกไปที่ `--output` หรือทับ Base ถ้าไม่ระบุ เมื่อมี `--output` Seam เปิดเป็นหน้าต่างแยกและจบเมื่อปิด จึงใช้เป็น git mergetool ได้
+## Using Seam
+
+### Files
+
+- **File → Open files…** (Ctrl+O), drag two files onto the window, or right-click them in the file manager.
+- **View** switches between *Edit* (editable, files up to 32 MiB), *Split* and *Inline* (read-only, any size) and *Preview*. Images and other binary files open in Preview automatically.
+- **F7 / Shift+F7** (or Alt+↓ / Alt+↑) jump between differences. **Alt+→ / Alt+←** copy the block at the cursor to the other side.
+- **Ctrl+F / Ctrl+H** open find and replace, **Ctrl+S** saves the focused side, and **Ctrl+Shift+S** saves both.
+- **View → Diff options…** can ignore whitespace, case, carriage returns, blank lines, or lines that match a regex.
+- **File → Export patch…** writes a unified diff that works with `patch` and `git apply`.
+- Seam watches open files. A pane without edits reloads by itself. A pane with edits shows a notice, and saving asks before overwriting a newer file on disk or recreating a deleted one.
+
+### Folders
+
+- **File → Open folders…** (Ctrl+Shift+O). Entries are matched by relative path. Click a file to open it in a new tab. A file that exists on only one side opens against an empty file, so you can copy it across right away.
+- **Folder → Show** chooses which statuses are listed (Identical, Changed, Original only, …).
+- To act on entries, select rows (Ctrl/Shift-click, or Ctrl+A) and use the **Folder** menu or the right-click menu. You can copy to either side, move to the Trash, open with the default application, show in the file manager, or compare with Git.
+- **Folder → Sync …** shows a plan (new, overwritten and deleted entries) before it writes anything.
+- **Ctrl+F** filters names, and **Ctrl+Shift+F** searches file contents (plain text or regex).
+- **Folder → Folder filters…** excludes names and paths such as `.git`, `node_modules` or `*.log`.
+
+### Git
+
+**File → Compare with Git revision…** (Ctrl+Shift+G) compares a working file or folder with HEAD, a branch, a tag, or one of the last 30 commits that touched it. The revision opens as a read-only copy.
+
+To use Seam as your merge tool:
 
 ```bash
 git config --global mergetool.seam.cmd 'seam "$LOCAL" "$BASE" "$REMOTE" --output "$MERGED"'
 git config --global merge.tool seam
+git mergetool
 ```
 
-- **Folder → Sync Original → Modified…** (หรือกลับทาง) แสดงแผนก่อนทำ: รายการใหม่ที่จะคัดลอก รายการที่ต่างที่จะเขียนทับ และ (ถ้าติ๊ก) รายการที่มีเฉพาะฝั่งปลายทางซึ่งจะย้ายไปถังขยะ โฟลเดอร์ที่มีฝั่งเดียวนับเป็นรายการเดียว ไม่ทำอะไรจนกดปุ่ม Sync
-- **Folder → Search in file contents…** (Ctrl+Shift+F) ค้นข้อความในไฟล์ทั้งสองฝั่งของคู่โฟลเดอร์ (ไม่สนตัวพิมพ์ หรือ Match case / Regex) แล้วแสดงเฉพาะไฟล์ที่พบพร้อมโฟลเดอร์แม่ ข้ามไฟล์ไบนารีและไฟล์ใหญ่กว่า 32 MiB
-- **Folder → Show** ติ๊กสถานะที่จะแสดง (Identical, Changed, Original only …) ได้ทันทีโดยเมนูไม่ปิด
+In merge-tool mode, Seam applies every non-conflicting change, marks conflicts in red, and exits when you close the window.
 
-## ตัวเลือก (Edit → Preferences…, Ctrl+,)
+### Preferences
 
-- **Editor**: ขนาดตัวอักษร, syntax highlighting, แสดงอักขระ whitespace, minimap
-- **Open files**: เฝ้าดูไฟล์ที่เปิดอยู่ และโหลดใหม่อัตโนมัติเมื่อไม่มีงานค้าง (ปิดได้ทั้งสองอย่าง)
-- **Text comparison**: ค่าเริ่มต้นของ Diff options สำหรับแท็บใหม่ รวม **Ignore blank lines** และ regex บรรทัดที่ไม่นำมาเทียบ
-- **Folder comparison**: **Quick compare** ถือว่าไฟล์ขนาดและเวลาแก้ไขเท่ากันคือไฟล์เดียวกันโดยไม่อ่านเนื้อหา และนับไฟล์ข้อความที่ต่างกันเพียง line ending (CRLF/LF และ newline ท้ายไฟล์), whitespace, ตัวพิมพ์ หรือบรรทัดว่าง ว่าเหมือนกัน (สถานะ **Equivalent** สีเขียว พร้อมเหตุผลเมื่อชี้) และเลือกได้ว่าจะสแกนใหม่เมื่อกลับมาที่หน้าต่างหรือไม่ เปลี่ยนตัวเลือกโฟลเดอร์แล้วแท็บโฟลเดอร์จะสแกนใหม่
+**Edit → Preferences…** (Ctrl+,) covers:
 
-## ภาษา
+- the interface language
+- editor font size, syntax highlighting, visible whitespace and the minimap
+- watching open files and reloading them automatically
+- default diff options for new tabs
+- folder comparison: quick compare, and which differences count as *Equivalent*
 
-Seam แสดงเมนู ข้อความ และกล่องโต้ตอบเป็นภาษาไทยหรืออังกฤษตาม locale ของระบบ (`LC_ALL`, `LC_MESSAGES`, `LANG`, `LANGUAGE`) เปลี่ยนได้ที่ **Edit → Preferences → Language** (ตามระบบ / English / ไทย) โดยมีผลทันที วันที่ในตารางโฟลเดอร์ใช้รูปแบบของภาษานั้น (ภาษาไทยเป็น พ.ศ.) ตัวเลือกไฟล์ของ GTK และเมนูคลิกขวาใน Nemo/Nautilus ก็เป็นภาษาไทยด้วย ส่วนกล่อง Find/Replace ภายใน Monaco ยังเป็นภาษาอังกฤษ
+### Tabs and windows
 
-ข้อความอังกฤษในโค้ดเป็นคีย์ของ `t()` ใน [src/i18n.ts](src/i18n.ts) และคำแปลอยู่ใน [src/locales/th.ts](src/locales/th.ts) ข้อความผิดพลาดจาก Rust ที่รู้จักจะแปลตามรูปแบบโดยคงพาธและรายละเอียดไว้ เมื่อเพิ่มข้อความใหม่ให้รัน `npm run i18n:check` เพื่อหาคำที่ยังไม่มีคำแปล
+Seam runs as a single window. Comparisons opened later, from the file manager, the terminal or the folder view, appear as new tabs:
 
-## ไฟล์ถูกลบหรือแก้จากที่อื่น
+- **Ctrl+T** opens a new tab, and **Ctrl+W** (or a middle-click) closes one.
+- **Ctrl+Tab** switches tabs.
+- Set `SEAM_NEW_INSTANCE=1` to force a separate window.
 
-- ไฟล์ที่ถูกลบระหว่างเปิดอยู่จะมีป้าย **deleted on disk** ที่หัวไฟล์ ⚠ ที่แท็บ และข้อความในแถบล่าง เนื้อหาที่เปิดอยู่ยังแก้ไขและบันทึกได้
-- ทุกครั้งที่บันทึก Seam ตรวจไฟล์บนดิสก์ก่อน แม้ปิดการเฝ้าดูไว้ ถ้าไฟล์หายไปจะถามว่าจะสร้างใหม่ด้วยเนื้อหาของคุณหรือไม่ ถ้าไฟล์ถูกแก้จากที่อื่นจะถามก่อนเขียนทับ
-- **View → Refresh** (F5) เปรียบเทียบใหม่: โฟลเดอร์สแกนใหม่ ไฟล์ในมุมมอง Edit โหลดจากดิสก์ใหม่ (ถามก่อนถ้ามีงานค้าง) มุมมอง Split/Inline อ่าน snapshot ใหม่ **File → Reload from disk** ทำแบบเดียวกันสำหรับไฟล์
+## Building from source
 
-## แท็บและหน้าต่างเดียว
-
-Seam เปิดเป็นหน้าต่างเดียว การเปิดเปรียบเทียบครั้งต่อไปจากเมนูคลิกขวา Terminal **File → Open files…/Open folders…** หรือการคลิกไฟล์ในผลโฟลเดอร์ จะเพิ่มเป็นแท็บใหม่ในหน้าต่างเดิมแทนการเปิดหน้าต่างใหม่ ถ้ามีแท็บที่เปิดคู่นั้นอยู่แล้วจะสลับไปที่แท็บนั้น และถ้าแท็บที่ใช้อยู่ยังว่างจะเปิดในแท็บนั้น
-
-- **Ctrl+T** แท็บใหม่ **Ctrl+W** หรือคลิกกลางเพื่อปิดแท็บ **Ctrl+PageDown/PageUp** หรือ **Ctrl+Tab** สลับแท็บ
-- แท็บที่มีงานยังไม่บันทึกแสดง **●** และจะถามก่อนปิดแท็บหรือปิดหน้าต่าง
-- กระบวนการที่เปิดทีหลังส่งพาธผ่าน Unix socket `$XDG_RUNTIME_DIR/seam-<uid>.sock` แล้วจบทันที ตั้ง `SEAM_NEW_INSTANCE=1` เมื่อต้องการหน้าต่างแยก
-
-## เปรียบเทียบโฟลเดอร์
-
-เลือก **File → Open folders…** (Ctrl+Shift+O) ลากโฟลเดอร์สองรายการลงในหน้าต่าง หรือเปิดจาก Terminal
+You need Node.js 22, rustup (the toolchain is pinned in `rust-toolchain.toml`) and the Tauri system libraries. On Ubuntu 24.04:
 
 ```bash
-./release/seam "/path/to/original-folder" "/path/to/modified-folder"
-```
-
-Seam จับคู่ตามพาธสัมพัทธ์และสแกนโฟลเดอร์ย่อย รวมไฟล์ซ่อนและโฟลเดอร์ว่าง ไฟล์ปกติขนาดเท่ากันจะเทียบเนื้อหาเป็นบล็อกละ 128 KiB จึงตรวจความต่างของไฟล์ไบนารีได้ด้วย ลิงก์ภายในต้นไม้จะเทียบจากปลายทางที่บันทึกไว้ โดยไม่ลงไปสแกนผ่านลิงก์
-
-- ฝั่ง **Original** และ **Modified** แสดงพาธเดียวกันในแถวเดียว พร้อมขนาดไฟล์และเวลาแก้ไขของแต่ละฝั่ง ช่อง **Status** บอกความต่าง และเครื่องหมาย **—** ในฝั่งที่ว่างหมายถึงไม่มีรายการนั้น คลิกลูกศรเพื่อยุบหรือขยายทั้งสองฝั่งพร้อมกัน คลิกชื่อไฟล์เพื่อเปิด diff ในแท็บใหม่ ไฟล์ที่มีเพียงฝั่งเดียวจะเปิดคู่กับไฟล์ว่าง ซึ่งคัดลอกบล็อกข้ามไปได้ทันที และจะสร้างไฟล์ (รวมโฟลเดอร์แม่ที่ยังไม่มี) เมื่อกดบันทึก
-- **Folder → Filter names…** (Ctrl+F) กรองแถวด้วยชื่อหรือพาธ โฟลเดอร์แม่ของรายการที่ตรงยังแสดงอยู่
-- เปิด **Folder → Folder filters… → Show in results** เพื่อเลือกสถานะที่ต้องการดู เช่น Identical, Changed หรือ Original only การปรับสถานะใช้ผลสแกนเดิม โฟลเดอร์แม่ของรายการที่ตรงเงื่อนไขยังแสดงเพื่อให้นำทางได้ ทุกแถวอยู่ในรายการเดียวที่เลื่อนดูได้ตลอด โดยโหลดทีละ 400 แถวตามตำแหน่งที่เลื่อนและวาดเฉพาะแถวใกล้หน้าจอ ต้นไม้หลายหมื่นแถวจึงไม่หน่วง
-- ระหว่างสแกนจะเห็นจำนวนรายการที่สแกนแล้ว และจำนวนไฟล์ขนาดเท่ากันที่อ่านเทียบแล้ว พร้อมปุ่ม **Cancel** การอ่านเทียบเนื้อหาทำหลายเธรดพร้อมกัน (ตั้ง `SEAM_COMPARE_THREADS` ได้) Refresh จะสแกนเบื้องหลังโดยคงผลเดิม การยุบโฟลเดอร์ ตำแหน่งเลื่อน และรายการที่เลือกไว้ แท็บโฟลเดอร์ที่สแกนเสร็จภายใน 1.5 วินาทีจะสแกนใหม่เองเมื่อกลับมาที่หน้าต่างหรือแท็บนั้น
-- ใน **Exclude from comparison** ติ๊กกลุ่มที่จะข้าม หรือกด **Add rule** ตั้งชื่อ แล้วใส่รูปแบบชื่อหนึ่งรูปแบบต่อบรรทัด เช่น `cache` ข้ามชื่อนี้ทุกระดับ, `*.log` ข้ามไฟล์นามสกุล log, `assets/generated` ข้ามพาธนี้จากราก และ `*.{jpg,png}` จับคู่ได้ทั้งสองนามสกุล กฎแยกตัวพิมพ์เล็กใหญ่ เมื่อโฟลเดอร์ตรงกฎ Rust จะข้ามทั้งต้นไม้ก่อนอ่านเนื้อหาข้างใน
-- กด **Apply filters** เพื่อบันทึกไว้ใช้ครั้งต่อไป เมื่อเปลี่ยนรูปแบบที่เปิดใช้ แอปจะสแกนคู่โฟลเดอร์ปัจจุบันใหม่ ค่าเริ่มต้นข้ามไฟล์สำรอง เมทาดาทาของระบบ ระบบควบคุมเวอร์ชัน (เช่น `.git`) รวมถึง `cache`, `.cache`, `node_modules` และ `__pycache__` ที่ทุกระดับ ปิดกลุ่ม **Project caches and dependencies** เพื่อรวมแคชและไลบรารีเหล่านี้ในการเปรียบเทียบ ส่วน `vendor`, `target` และ `dist` เลือกข้ามเพิ่มได้ใน **Builds and dependencies**
-- เลือกแถวด้วยช่องติ๊ก คลิกแถว (Ctrl+คลิก เพิ่ม/เอาออก, Shift+คลิก เลือกเป็นช่วง) หรือ **Ctrl+A** ทั้งหมด แล้วใช้เมนู **Folder** หรือคลิกขวาที่แถว (Copy to Modified/Original, Delete in Original/Modified, Open with default app, Show in file manager) ปุ่ม **Delete** ลบรายการที่เลือก ทำพร้อมกันได้หลายไฟล์และโฟลเดอร์ การคัดลอกเขียนทับไฟล์ปลายทาง รวมเนื้อหาเข้าโฟลเดอร์ที่มีอยู่ คงสิทธิ์และเวลาแก้ไขเดิม และข้ามชื่อที่ตรงกับ Folder filters การลบย้ายไปถังขยะก่อน ถ้าระบบไฟล์ไม่มีถังขยะจะถามก่อนลบถาวร ทุกคำสั่งถามยืนยันและสแกนใหม่เมื่อเสร็จ
-- กด **Refresh** เพื่อสแกนดิสก์อีกครั้ง ตัวเลือก whitespace, case และ regex ใช้กับ diff ข้อความ ส่วนผลโฟลเดอร์เทียบเนื้อหาไฟล์ที่ผ่านตัวกรองเป็นไบต์
-
-## สร้างจากซอร์ส
-
-ติดตั้ง Node.js 22 และ rustup ก่อน โปรเจกต์ระบุ Rust 1.96.0 ใน `rust-toolchain.toml` และล็อกเวอร์ชัน dependency ของทั้งสองฝั่งไว้ สำหรับ Ubuntu 24.04 ติดตั้งแพ็กเกจสำหรับคอมไพล์ดังนี้ [ข้อกำหนดระบบของ Tauri](https://v2.tauri.app/start/prerequisites/)
-
-```bash
-sudo apt update
 sudo apt install build-essential pkg-config curl wget file libssl-dev \
   libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
 npm ci
-npm run tauri -- dev
+npm run tauri -- dev                     # run in development mode
+npm run tauri -- build --bundles deb     # build the .deb into src-tauri/target/release/bundle/deb/
 ```
 
-สร้างรุ่นแจกจ่ายและทดสอบ Rust ได้ด้วยคำสั่งต่อไปนี้ ค่าเริ่มต้นของ Cargo จะวางแพ็กเกจใน `src-tauri/target/release/bundle/deb/` หากตั้ง `CARGO_TARGET_DIR` ผลลัพธ์จะอยู่ใต้ไดเรกทอรีนั้น
+Checks:
 
 ```bash
-npm run tauri -- build --bundles deb
+npm run lint                                                    # TypeScript, formatting, translations
 cargo test --release --locked --manifest-path src-tauri/Cargo.toml
+cargo clippy --release --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-## สถาปัตยกรรมและการส่งข้อมูล
+To use a locally built binary with the file manager actions without installing the package, run `python3 integration/install-user.py`. It installs into `~/.local/share` and reads the binary from `release/seam`, so copy `src-tauri/target/release/seam` there first.
 
-```mermaid
-flowchart LR
-    Paths["GTK / File manager / Drag and drop / CLI"] --> React["React toolbar"]
-    React -->|compare_paths| Rust["Rust blocking worker"]
-    Rust --> Folder["Folder scan and byte comparison"]
-    Folder -->|folder_listing| Table["Paged folder results"]
-    Table -->|open in tab| Paths
-    Rust --> Maps["Private snapshots + read-only mmap"]
-    Maps --> Index["Line offsets and filtered line numbers"]
-    Index --> Myers["Common prefix/suffix + Myers"]
-    Myers --> Runs["Aligned runs and change index"]
-    Runs -->|Summary + coarse overview| React
-    React -->|read_window / jump_diff| Runs
-    Runs -->|Row and byte window| Editor["Local Monaco Diff Editor"]
-    Editor -->|Scroll or next change| React
-```
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes how the engine, the views and the IPC commands fit together.
 
-1. Rust ตรวจ NUL ใน 8 KiB แรก แล้วสร้างสำเนาชั่วคราวแบบไม่มีชื่อและเปิดด้วย `memmap2` วิธีนี้ทำให้การบันทึกทับหรือตัดไฟล์ต้นฉบับภายหลังไม่กระทบ mapping ที่กำลังอ่าน ระบบต้องมีพื้นที่ชั่วคราวเพียงพอสำหรับทั้งสองไฟล์ โดยเลือกตำแหน่งได้ผ่าน `TMPDIR`
-2. ตัวทำดัชนีใช้ `Vec<usize>` เก็บตำแหน่งเริ่มของแต่ละบรรทัด แยก LF, CRLF และบรรทัดสุดท้ายที่ไม่มี newline ตรวจ UTF-8 ทีละบล็อกขนาด 4 MiB แล้วคืนหน้าหน่วยความจำของ mapping ที่อ่านผ่านแล้ว หากพบ UTF-8 ไม่สมบูรณ์จะแสดงเครื่องหมายแทนและระบุ `UTF-8 (lossy)` การเทียบแบบตรงตัวใช้ไบต์เดิม
-3. Engine ข้ามส่วนหัวและท้ายที่เท่ากัน จากนั้นสร้างรหัสสำหรับบรรทัดในช่วงกลางโดยตรวจความเท่ากันของข้อมูล ใช้ Myers จาก `similar` เก็บผลเป็นช่วงต่อเนื่อง และทำดัชนีจุดแก้ไขสำหรับกระโดดด้วย binary search ขั้น Myers กำหนดเวลา 5 วินาที ถ้าหาคำตอบแบบสั้นที่สุดไม่ทัน อัลกอริทึมอาจรวมส่วนที่ต่างเป็นช่วงกว้างขึ้น
-4. React รับจำนวนบรรทัด สถิติ และแถบภาพรวมสูงสุด 160 ส่วน เมื่อเลื่อนใกล้ขอบช่วง Monaco จะขอหน้าที่ซ้อนกับหน้าเดิม โดยรักษาบรรทัดอ้างอิงระหว่างการเปลี่ยนหน้า โมเดลทั้งสองฝั่งรับครั้งละไม่เกิน 256 แถวเปรียบเทียบ แต่ละบรรทัดส่งเนื้อหาช่วงละประมาณ 2 KiB โดยปรับขอบให้ครบอักขระ UTF-8 ตัว engine ใช้บรรทัดเต็มในการตัดสินความต่าง
-5. Tauri ส่ง JSON เฉพาะ metadata หรือหน้าที่ขอ จึงจำกัดงาน serialization และจำนวนข้อมูลที่เข้า JavaScript ตามขนาดหน้า Monaco คำนวณการเน้นอักขระในหน้าที่แสดง รวมถึงเลื่อนสองฝั่งสัมพันธ์กัน เลขบรรทัดใน gutter อ้างกลับไปยังตำแหน่งจริงได้แม้ใช้ regex
-6. การสร้างดัชนี คำนวณ diff และอ่านหน้าทำบน blocking worker แต่ละผลผูกกับ session การเปิดคู่ใหม่จะแทนที่คู่เดิม และ UI ทิ้งคำตอบที่ล้าสมัยเมื่อมีคำขอล่าสุดเข้ามา
+## Translations
 
-## สัญญา IPC
+Interface strings use their English text as the key, through `t()` in [src/i18n.ts](src/i18n.ts). The Thai text lives in [src/locales/th.ts](src/locales/th.ts). `npm run i18n:check` lists strings that are missing a translation. Contributions of other languages are welcome.
 
-ชนิดข้อมูลฝั่ง TypeScript อยู่ใน [src/protocol.ts](src/protocol.ts) ตัวจัดการคำสั่งอยู่ใน [src-tauri/src/main.rs](src-tauri/src/main.rs) โค้ดอ่านไฟล์และคำนวณความต่างอยู่ใน [file.rs](src-tauri/src/file.rs) และ [engine.rs](src-tauri/src/engine.rs)
+## License
 
-| คำสั่ง | ข้อมูลนำเข้า | ผลลัพธ์ |
-|---|---|---|
-| `launch_paths` | ไม่มี | พาธจาก CLI หรือคู่ล่าสุดจากตัวเลือก GTK สูงสุดสองรายการ |
-| `compare_paths` | `slot, pathA, pathB, options, excludePatterns, folderOptions` | ตรวจชนิดแล้วคืน `file` หรือ `folder` พร้อมผลสรุปและ session แต่ละแท็บ (`slot`) มี session ของตัวเอง |
-| `folder_listing` | `session, start, count, statuses, collapsed, query, foundOnly` | แถว `[start, start+count)` ของต้นไม้ที่มองเห็น (`collapsed` เป็นพาธ) พร้อมจำนวนแถวทั้งหมด ผลการกรองถูกแคชไว้ จึงเลื่อนดูต้นไม้ใหญ่ได้เร็ว |
-| `validate_exclusions` | `patterns` | ตรวจ glob ก่อนนำกฎที่เปิดใช้ไปบันทึก |
-| `copy_entries` | `from, to, paths, excludePatterns` | คัดลอกรายการ (พาธสัมพัทธ์) จากโฟลเดอร์หนึ่งไปอีกโฟลเดอร์ คืน `Report` (`done`, `failed`) |
-| `delete_entries` | `root, paths, permanent` | ย้ายรายการไปถังขยะ หรือลบถาวรเมื่อ `permanent` คืน `Report` |
-| `is_folder` | `path` | ชนิดของพาธแรกสำหรับเลือกคู่ที่สอง |
-| `compute_diff` | `pathA, pathB, options` | `Summary` มี session, metadata ของไฟล์, จำนวนแถวและจุดแก้ไข, additions, deletions และ overview |
-| `read_window` | `session, start, count, byteOffset` | `DiffWindow` มีช่วง `[start, end)` และบรรทัดของแต่ละฝั่ง พร้อมเลขบรรทัดจริงและสถานะการเปลี่ยนแปลง |
-| `jump_diff` | `session, row, forward, inclusive` | `Hunk` มีแถวอ้างอิง ช่วงไบต์ เลขบรรทัดเริ่ม และจำนวนบรรทัดของแต่ละฝั่ง หรือ `null` เมื่อไฟล์ตรงกัน |
-| `clear_diff` | `slot` | ปล่อย session และ snapshot ของแท็บเมื่อเอาพาธออกหรือปิดแท็บ |
-| `read_text` | `path` | `TextFile` มีข้อความทั้งไฟล์ (UTF-8 ไม่เกิน 32 MiB), `crlf`, `missing` (ไฟล์ยังไม่มี เปิดเป็นไฟล์ว่าง) และ `stamp` เวลาแก้ไขระดับนาโนวินาที สำหรับมุมมอง Edit |
-| `read_bytes` | `path, limit` | ไบต์แรกสูงสุด `limit` ของไฟล์ ส่งเป็น binary สำหรับ Preview |
-| `choose_paths` | `folders, lang` | เปิดตัวเลือกไฟล์/โฟลเดอร์ของ GTK ผลส่งกลับเป็น event `open-paths` |
-| `open_external` | `path, reveal` | เปิดด้วยแอปปกติ หรือเปิดโฟลเดอร์ที่เก็บไฟล์ |
-| `folder_search` | `session, needle, regex, caseSensitive` | ค้นข้อความในไฟล์ของ session โฟลเดอร์ คืนจำนวนที่พบ แล้ว `folder_listing` ที่ `foundOnly` จะแสดงเฉพาะไฟล์ที่พบ |
-| `sync_plan` | `session, from, deleteExtra` | `SyncPlan` (`create`, `overwrite`, `delete`, `unreadable`) |
-| `git_info` | `path` | root, พาธสัมพัทธ์, branch และรายการ ref/commit |
-| `git_snapshot` | `path, reference` | ดึงพาธ ณ revision ไปไว้ใน temp แล้วคืนพาธนั้น |
-| `launch_output` | ไม่มี | ค่า `--output` ของ 3-way merge |
-| `system_locale` | ไม่มี | locale ของ session เช่น `th_TH.UTF-8` ใช้เลือกภาษาเมื่อตั้งเป็น "ตามระบบ" |
-| `file_stamps` | `paths` | เวลาแก้ไขของแต่ละไฟล์ (`""` ถ้าไม่มี) ใช้ตรวจว่าไฟล์ที่เปิดอยู่ถูกแก้จากที่อื่น |
-| `save_text` | `path, text, expected` | บันทึกแบบ atomic แล้วคืน `stamp` ใหม่ ถ้า `expected` ไม่ตรงกับไฟล์บนดิสก์จะคืนข้อผิดพลาดที่ขึ้นต้นด้วย `CONFLICT:` |
-
-แถวเปรียบเทียบ ลำดับจุดแก้ไข และ byte offset ใน IPC เริ่มที่ 0 เลขบรรทัดของไฟล์ที่แสดงเริ่มที่ 1 แถวเปรียบเทียบหนึ่งแถวอาจมีข้อมูลเพียงฝั่งเดียว เช่น บรรทัดที่ถูกแทรกเข้ามา
-
-## ผลทดสอบ
-
-ทดสอบรุ่น release บน Linux Mint 22.3 ฐาน Ubuntu 24.04, AMD Ryzen 5 7535HS และ WebKitGTK 4.1
-
-| รายการ | ผลที่วัดได้ |
-|---|---|
-| Engine | ผ่าน 6 กรณีทดสอบ ครอบคลุมไฟล์ว่าง ไบนารี UTF-8 ไม่สมบูรณ์ ตัวเลือก diff การกระโดดข้ามช่วง ไฟล์ต้นทางเปลี่ยนหลังเปิด และขอบเขตการอ่านหน้า |
-| ไฟล์ระดับ GiB | ไฟล์ต้นฉบับ 1 GiB และอีกไฟล์ขนาด 1 GiB บวกหนึ่งบรรทัดท้ายไฟล์ ได้ 4,194,305 แถว พบเพิ่ม 1 ลบ 0 ตั้งแต่เปิดไฟล์จนถึงอ่านหน้าสุดท้าย 1.75 วินาที ค่า RSS สูงสุดของโปรเซสทดสอบ Rust ประมาณ 76 MiB |
-| หน้าจอเดสก์ท็อป | เปิด binary จากแพ็กเกจผ่าน WebKitWebDriver ทดสอบ CLI, ตัวเลือกไฟล์ GTK, การลากไฟล์ลงฝั่งซ้าย, Split/Inline, ข้ามจุดแก้ไขด้วยปุ่มและ F7, เลื่อนข้ามหน้า, regex, Swap, Monokai, ประวัติ, การแจ้งไฟล์ไบนารี และการข้ามไปช่วงไบต์ที่แก้ในบรรทัดยาว อีกกรณีเปิดไฟล์ระดับ GiB สองไฟล์ในแอปจริงและข้ามไปเห็นข้อความที่เพิ่มในบรรทัด 4,194,305 ได้ |
-| โฟลเดอร์และเมนู | ผ่านการคลิกขวาใน Nemo จริงทั้งแบบหนึ่งและสองรายการ ตัวเลือกโฟลเดอร์ที่สองเปิดผลในแอปได้ ทดสอบสแกนโฟลเดอร์ซ้อน ไฟล์ไบนารี ลิงก์วน ชนิดที่เปลี่ยน Swap และการเปิดคู่ไฟล์จากตาราง |
-| เวลาเปิดแอปรุ่น 0.2.0 | เปิดแพ็กเกจโดยไม่มีพาธ 5 ครั้งบน Xvfb พบหน้าต่างที่ 115–174 ms และเห็นแถบ GTK ที่มีปุ่มเลือกไฟล์และโฟลเดอร์ที่ 205–234 ms ทั้งห้ารอบอยู่ภายในเป้า 300 ms ส่วน WebKit และ editor โหลดต่อ เวลาสแกนข้อมูลขึ้นกับขนาดไฟล์และจำนวนรายการ |
-
-ผลทดสอบ GiB ใช้บรรทัดสั้นที่เหมือนกันเกือบทั้งหมด ค่า RSS เป็นของ engine ในกรณีนี้ เมื่อมีบรรทัดต่างจำนวนมาก จะใช้หน่วยความจำเพิ่มตามดัชนีบรรทัด ตารางบรรทัดที่ไม่ซ้ำ และช่วงความต่าง ตัวเลขนี้ไม่รวมโปรเซส WebKit ของเดสก์ท็อป
-
-สั่งรันทดสอบ GiB ซ้ำได้เมื่อมีพื้นที่ว่างในไดเรกทอรีชั่วคราวอย่างน้อย 5 GiB
-
-```bash
-cargo test --release --locked --manifest-path src-tauri/Cargo.toml gigabyte_pair -- --ignored --nocapture
-```
+[MIT](LICENSE) © 2026 Goragod Wiriya

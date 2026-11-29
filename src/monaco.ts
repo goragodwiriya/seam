@@ -8,8 +8,7 @@ import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
 
 self.MonacoEnvironment = {
-  getWorker: (_, label) =>
-    label === "json" ? new JsonWorker() : new EditorWorker(),
+  getWorker: (_, label) => (label === "json" ? new JsonWorker() : new EditorWorker()),
 };
 loader.config({ monaco });
 monaco.editor.defineTheme("yaru", {
@@ -47,9 +46,7 @@ export function language(file: Pick<FileInfo, "path" | "shebang">) {
   const langs = monaco.languages.getLanguages();
   const match =
     langs.find((l) => l.filenames?.some((n) => n.toLowerCase() === name)) ??
-    langs.find((l) =>
-      l.extensions?.some((e) => name.endsWith(e.toLowerCase())),
-    );
+    langs.find((l) => l.extensions?.some((e) => name.endsWith(e.toLowerCase())));
   if (match) return match.id;
   const interpreters: [RegExp, string][] = [
     [/\bpython[\d.]*/, "python"],
@@ -61,10 +58,7 @@ export function language(file: Pick<FileInfo, "path" | "shebang">) {
     [/\blua\b/, "lua"],
     [/\bRscript\b/, "r"],
   ];
-  return (
-    interpreters.find(([pattern]) => pattern.test(file.shebang))?.[1] ??
-    "plaintext"
-  );
+  return interpreters.find(([pattern]) => pattern.test(file.shebang))?.[1] ?? "plaintext";
 }
 
 export function themeName(theme: string) {

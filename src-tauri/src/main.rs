@@ -1,9 +1,9 @@
 mod desktop;
 mod edit;
-mod fileops;
-mod git;
 mod engine;
 mod exclusions;
+mod fileops;
+mod git;
 use exclusions::Exclusions;
 mod file;
 mod folder;
@@ -28,7 +28,7 @@ enum Data {
 #[derive(Serialize)]
 #[serde(tag = "kind", content = "summary", rename_all = "camelCase")]
 enum Comparison {
-    File(Summary),
+    File(Box<Summary>),
     Folder(FolderSummary),
 }
 
@@ -58,8 +58,13 @@ impl Sessions {
         }
     }
     fn is_latest(latest: &Mutex<HashMap<u32, u64>>, slot: u32, id: u64) -> bool {
-        latest.lock().map(|m| m.get(&slot) == Some(&id)).unwrap_or(false)
+        latest
+            .lock()
+            .map(|m| m.get(&slot) == Some(&id))
+            .unwrap_or(false)
     }
+    // Each argument is a distinct part of the request; a struct would only rename them.
+    #[allow(clippy::too_many_arguments)]
     async fn compare(
         &self,
         slot: u32,
@@ -71,7 +76,10 @@ impl Sessions {
         report: impl Fn(Progress) + Send + Sync + 'static,
     ) -> Result<Comparison, String> {
         let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
-        self.latest.lock().map_err(|e| e.to_string())?.insert(slot, id);
+        self.latest
+            .lock()
+            .map_err(|e| e.to_string())?
+            .insert(slot, id);
         self.active.lock().map_err(|e| e.to_string())?.remove(&slot);
         let latest = self.latest.clone();
         let data = tauri::async_runtime::spawn_blocking(move || -> Result<Data, String> {
@@ -104,7 +112,7 @@ impl Sessions {
             return Err("Comparison replaced".into());
         }
         let summary = match &data {
-            Data::File(f) => Comparison::File(f.summary(id)),
+            Data::File(f) => Comparison::File(Box::new(f.summary(id))),
             Data::Folder(f) => Comparison::Folder(f.summary(id)),
         };
         active.insert(slot, (id, data));
@@ -112,6 +120,8 @@ impl Sessions {
     }
 }
 
+// Tauri maps command arguments one-to-one from the page's request object.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 async fn compare_paths(
     app: AppHandle,
@@ -139,22 +149,11 @@ async fn compare_paths(
 }
 
 #[tauri::command]
-async fn compute_diff(
-    path_a: String,
-    path_b: String,
-    options: DiffOptions,
-    state: State<'_, Sessions>,
-) -> Result<Summary, String> {
-    match state.compare(0, path_a, path_b, options, None, FolderOptions::default(), |_| {}).await? {
-        Comparison::File(summary) => Ok(summary),
-        Comparison::Folder(_) => Err("Expected files".into()),
-    }
-}
-#[tauri::command]
 fn validate_exclusions(patterns: Vec<String>) -> Result<(), String> {
     Exclusions::compile(&patterns).map(|_| ())
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 async fn folder_listing(
     session: u64,
@@ -168,7 +167,14 @@ async fn folder_listing(
 ) -> Result<Listing, String> {
     match state.get(session)? {
         Data::Folder(folder) => tauri::async_runtime::spawn_blocking(move || {
-            folder.listing(start, count, &statuses, &collapsed, query.as_deref().unwrap_or(""), found_only.unwrap_or(false))
+            folder.listing(
+                start,
+                count,
+                &statuses,
+                &collapsed,
+                query.as_deref().unwrap_or(""),
+                found_only.unwrap_or(false),
+            )
         })
         .await
         .map_err(|e| e.to_string()),
@@ -181,7 +187,11 @@ fn clear_diff(slot: Option<u32>, state: State<'_, Sessions>) -> Result<(), Strin
     let mut active = state.active.lock().map_err(|e| e.to_string())?;
     // Bumping the slot's latest id cancels a scan still running there.
     let id = state.next.fetch_add(1, Ordering::SeqCst) + 1;
-    state.latest.lock().map_err(|e| e.to_string())?.insert(slot, id);
+    state
+        .latest
+        .lock()
+        .map_err(|e| e.to_string())?
+        .insert(slot, id);
     active.remove(&slot);
     Ok(())
 }
@@ -315,7 +325,6 @@ fn main() {
         .manage(launch)
         .setup(desktop::setup)
         .invoke_handler(tauri::generate_handler![
-            compute_diff,
             clear_diff,
             read_window,
             jump_diff,

@@ -62,7 +62,9 @@ function markConflicts(
     for (const b of r)
       if (overlaps(a.left, b.left)) {
         const same =
-          a.left[0] === b.left[0] && a.left[1] === b.left[1] && text("left", a.right) === text("right", b.right);
+          a.left[0] === b.left[0] &&
+          a.left[1] === b.left[1] &&
+          text("left", a.right) === text("right", b.right);
         if (!same) a.conflict = b.conflict = true;
       }
   return [l, r];
@@ -84,7 +86,11 @@ export default function Merge3(props: {
 }) {
   const current = useRef(props);
   current.current = props;
-  const hosts = { left: useRef<HTMLDivElement>(null), middle: useRef<HTMLDivElement>(null), right: useRef<HTMLDivElement>(null) };
+  const hosts = {
+    left: useRef<HTMLDivElement>(null),
+    middle: useRef<HTMLDivElement>(null),
+    right: useRef<HTMLDivElement>(null),
+  };
   const links = { left: useRef<HTMLDivElement>(null), right: useRef<HTMLDivElement>(null) };
   const editors = useRef<Partial<Record<Pane, Ed>>>({});
   const blocks = useRef<{ left: Block[]; right: Block[] }>({ left: [], right: [] });
@@ -139,7 +145,11 @@ export default function Merge3(props: {
 
   const marks = useRef<Partial<Record<Pane, monaco.editor.IEditorDecorationsCollection>>>({});
   const decorate = useCallback(() => {
-    const list: Record<Pane, monaco.editor.IModelDeltaDecoration[]> = { left: [], middle: [], right: [] };
+    const list: Record<Pane, monaco.editor.IModelDeltaDecoration[]> = {
+      left: [],
+      middle: [],
+      right: [],
+    };
     const add = (pane: Pane, [s, e]: [number, number], kind: string) => {
       const ed = editors.current[pane];
       if (!ed) return;
@@ -150,12 +160,20 @@ export default function Merge3(props: {
         const below = s > lines;
         list[pane].push({
           range: new monaco.Range(below ? lines : s, 1, below ? lines : s, 1),
-          options: { isWholeLine: true, className: below ? "merge-gap-after" : "merge-gap-before", overviewRuler: ruler },
+          options: {
+            isWholeLine: true,
+            className: below ? "merge-gap-after" : "merge-gap-before",
+            overviewRuler: ruler,
+          },
         });
       } else
         list[pane].push({
           range: new monaco.Range(s, 1, e - 1, 1),
-          options: { isWholeLine: true, className: "merge-line merge-" + kind, overviewRuler: ruler },
+          options: {
+            isWholeLine: true,
+            className: "merge-line merge-" + kind,
+            overviewRuler: ruler,
+          },
         });
     };
     for (const side of ["left", "right"] as const)
@@ -189,7 +207,8 @@ export default function Merge3(props: {
       (pane, range) => lines(pane, range).join("\n"),
     );
     blocks.current = { left: l, right: r };
-    const conflicts = new Set([...l, ...r].filter((c) => c.conflict).map((c) => c.left.join(":"))).size;
+    const conflicts = new Set([...l, ...r].filter((c) => c.conflict).map((c) => c.left.join(":")))
+      .size;
     setCounts({ changes: l.length + r.length, conflicts });
     current.current.onStats({
       changes: l.length + r.length,
@@ -206,7 +225,9 @@ export default function Merge3(props: {
     const model = ed.getModel()!;
     const edit = lineEdit(model, range[0], range[1], content, model.getEOL());
     ed.pushUndoStop();
-    ed.executeEdits("seam-merge3", [{ range: monaco.Range.lift(edit.range), text: edit.text, forceMoveMarkers: true }]);
+    ed.executeEdits("seam-merge3", [
+      { range: monaco.Range.lift(edit.range), text: edit.text, forceMoveMarkers: true },
+    ]);
     ed.pushUndoStop();
     recompute();
   };
@@ -247,12 +268,18 @@ export default function Merge3(props: {
   const go = (forward: boolean, conflictsOnly = false) => {
     const ed = editors.current.middle;
     if (!ed) return;
-    const starts = [...new Set(
-      [...blocks.current.left, ...blocks.current.right].filter((c) => !conflictsOnly || c.conflict).map((c) => c.left[0]),
-    )].sort((a, b) => a - b);
+    const starts = [
+      ...new Set(
+        [...blocks.current.left, ...blocks.current.right]
+          .filter((c) => !conflictsOnly || c.conflict)
+          .map((c) => c.left[0]),
+      ),
+    ].sort((a, b) => a - b);
     if (!starts.length) return;
     const line = ed.getPosition()?.lineNumber ?? 1;
-    const next = forward ? starts.find((s) => s > line) ?? starts[0] : [...starts].reverse().find((s) => s < line) ?? starts[starts.length - 1];
+    const next = forward
+      ? (starts.find((s) => s > line) ?? starts[0])
+      : ([...starts].reverse().find((s) => s < line) ?? starts[starts.length - 1]);
     const n = Math.min(next, ed.getModel()!.getLineCount());
     ed.setPosition({ lineNumber: n, column: 1 });
     ed.revealLineInCenter(n, monaco.editor.ScrollType.Smooth);
@@ -289,7 +316,9 @@ export default function Merge3(props: {
         panes.forEach((pane, i) => {
           const file = files[i];
           const model = monaco.editor.createModel(file.text, p.syntax ? lang : "plaintext");
-          model.setEOL(file.crlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
+          model.setEOL(
+            file.crlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF,
+          );
           const ed = monaco.editor.create(hosts[pane].current!, {
             model,
             readOnly: pane !== "middle",
@@ -321,7 +350,11 @@ export default function Merge3(props: {
             model,
             ed,
             ed.onDidChangeCursorPosition((e) =>
-              current.current.onCursor(pane === "middle" ? "right" : (pane as Side), e.position.lineNumber, e.position.column),
+              current.current.onCursor(
+                pane === "middle" ? "right" : (pane as Side),
+                e.position.lineNumber,
+                e.position.column,
+              ),
             ),
             model.onDidChangeContent(() => {
               if (pane === "middle") setDirty(model.getAlternativeVersionId() !== saved.current);
@@ -332,21 +365,31 @@ export default function Merge3(props: {
             ed.onDidLayoutChange(draw),
             ed.onDidScrollChange((e) => {
               draw();
-              if ((syncing && syncing !== pane) || !(e.scrollTopChanged || e.scrollLeftChanged)) return;
+              if ((syncing && syncing !== pane) || !(e.scrollTopChanged || e.scrollLeftChanged))
+                return;
               syncing = pane;
               // The anchor slides from top to bottom with the scroll position.
               const lh = ed.getOption(monaco.editor.EditorOption.lineHeight);
               const h = ed.getLayoutInfo().height;
-              const anchor = h * Math.min(1, Math.max(0, e.scrollTop / Math.max(1, ed.getScrollHeight() - h)));
+              const anchor =
+                h * Math.min(1, Math.max(0, e.scrollTop / Math.max(1, ed.getScrollHeight() - h)));
               const line = (e.scrollTop + anchor) / lh + 1;
               const mid =
-                pane === "middle" ? line : mapLine(blocks.current[pane as "left" | "right"], "right", line);
+                pane === "middle"
+                  ? line
+                  : mapLine(blocks.current[pane as "left" | "right"], "right", line);
               for (const other of panes) {
                 if (other === pane) continue;
                 const tgt = editors.current[other];
                 if (!tgt) continue;
-                const l = other === "middle" ? mid : mapLine(blocks.current[other as "left" | "right"], "left", mid);
-                tgt.setScrollPosition({ scrollTop: (l - 1) * lh - anchor, scrollLeft: e.scrollLeft }, monaco.editor.ScrollType.Immediate);
+                const l =
+                  other === "middle"
+                    ? mid
+                    : mapLine(blocks.current[other as "left" | "right"], "left", mid);
+                tgt.setScrollPosition(
+                  { scrollTop: (l - 1) * lh - anchor, scrollLeft: e.scrollLeft },
+                  monaco.editor.ScrollType.Immediate,
+                );
               }
               cancelAnimationFrame(release);
               release = requestAnimationFrame(() => (syncing = null));
@@ -425,7 +468,9 @@ export default function Merge3(props: {
   const take = (side: "left" | "right") => {
     const line = editors.current.middle?.getPosition()?.lineNumber ?? 0;
     const i = blocks.current[side].findIndex((c) =>
-      c.left[0] === c.left[1] ? line === c.left[0] || line === c.left[0] - 1 : line >= c.left[0] && line < c.left[1],
+      c.left[0] === c.left[1]
+        ? line === c.left[0] || line === c.left[0] - 1
+        : line >= c.left[0] && line < c.left[1],
     );
     if (i >= 0) act(side, i, "copy");
   };
@@ -459,19 +504,26 @@ export default function Merge3(props: {
       <div className="merge3-heads">
         <div className="merge-head">
           <span className="merge-path" title={props.paths.left}>
-            <bdi>{t("Local")} · {name(props.paths.left)}</bdi>
+            <bdi>
+              {t("Local")} · {name(props.paths.left)}
+            </bdi>
           </span>
         </div>
         <span />
         <div className="merge-head">
-          <span className={"merge-path" + (dirty ? " dirty" : "")} title={t("Saves to {path}", { path: target })}>
+          <span
+            className={"merge-path" + (dirty ? " dirty" : "")}
+            title={t("Saves to {path}", { path: target })}
+          >
             <bdi>
               {dirty ? "● " : ""}
               {t("Result")} · {name(target)}
             </bdi>
           </span>
           <span className={"merge-conflicts" + (counts.conflicts ? " open" : "")}>
-            {counts.conflicts ? plural(counts.conflicts, "{n} conflict", "{n} conflicts") : t("no conflicts")}
+            {counts.conflicts
+              ? plural(counts.conflicts, "{n} conflict", "{n} conflicts")
+              : t("no conflicts")}
           </span>
           <button className="square" title={t("Previous change")} onClick={() => go(false)}>
             <ChevronUp size={15} />
@@ -479,21 +531,33 @@ export default function Merge3(props: {
           <button className="square" title={t("Next change")} onClick={() => go(true)}>
             <ChevronDown size={15} />
           </button>
-          <button className="square" disabled={!dirty} title={t("Save result (Ctrl+S)")} onClick={() => void save()}>
+          <button
+            className="square"
+            disabled={!dirty}
+            title={t("Save result (Ctrl+S)")}
+            onClick={() => void save()}
+          >
             <Save size={15} />
           </button>
         </div>
         <span />
         <div className="merge-head">
           <span className="merge-path" title={props.paths.right}>
-            <bdi>{t("Remote")} · {name(props.paths.right)}</bdi>
+            <bdi>
+              {t("Remote")} · {name(props.paths.right)}
+            </bdi>
           </span>
         </div>
       </div>
       <div className="merge3-body">
         <div className="merge-pane" ref={hosts.left} />
         {(["left", "right"] as const).map((side) => (
-          <div key={side} className={"merge-link mode-" + mode} ref={links[side]} style={{ order: side === "left" ? 2 : 4 }}>
+          <div
+            key={side}
+            className={"merge-link mode-" + mode}
+            ref={links[side]}
+            style={{ order: side === "left" ? 2 : 4 }}
+          >
             <svg width={LINK} height={height} aria-hidden="true">
               {bands[side].map((b) => (
                 <path key={b.key} d={b.d} className={"band band-" + b.kind} />
@@ -513,7 +577,9 @@ export default function Merge3(props: {
                         : t("Use this block in the result")
                   }
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => act(side, b.index, e.ctrlKey ? "delete" : e.shiftKey ? "insert" : mode)}
+                  onClick={(e) =>
+                    act(side, b.index, e.ctrlKey ? "delete" : e.shiftKey ? "insert" : mode)
+                  }
                 >
                   <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
                     {mode === "delete" ? (
@@ -521,7 +587,11 @@ export default function Merge3(props: {
                     ) : (
                       <path
                         transform={side === "right" ? "scale(-1 1) translate(-24 0)" : undefined}
-                        d={mode === "insert" ? "M3 3h4v9h7V8l7 6-7 6v-4H3z" : "M2 9h11V4l9 8-9 8v-5H2z"}
+                        d={
+                          mode === "insert"
+                            ? "M3 3h4v9h7V8l7 6-7 6v-4H3z"
+                            : "M2 9h11V4l9 8-9 8v-5H2z"
+                        }
                         className="icon-arrow"
                       />
                     )}

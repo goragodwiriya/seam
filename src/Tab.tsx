@@ -133,8 +133,7 @@ export default function Tab(props: Props) {
   const savedSince = useRef(false);
   const [comparison, setComparison] = useState<Comparison>();
   const summary = comparison?.kind === "file" ? comparison.summary : undefined;
-  const folders =
-    comparison?.kind === "folder" ? comparison.summary : undefined;
+  const folders = comparison?.kind === "folder" ? comparison.summary : undefined;
   const [chooseFolders, setChooseFolders] = useState(false);
   const folderMode = comparison ? !!folders : chooseFolders;
   const noun = folderMode ? "folder" : "file";
@@ -213,7 +212,8 @@ export default function Tab(props: Props) {
   useEffect(() => {
     const r = props.request;
     if (!r) return;
-    if (r.kind === "pair") accept(r.paths, !!r.files, { three: r.three, labels: r.labels, readOnly: r.readOnly });
+    if (r.kind === "pair")
+      accept(r.paths, !!r.files, { three: r.three, labels: r.labels, readOnly: r.readOnly });
     else assign(r.side, r.path);
   }, [props.request?.seq]);
   useEffect(() => {
@@ -237,8 +237,7 @@ export default function Tab(props: Props) {
   useEffect(() => {
     if (!menu) return;
     function down(e: PointerEvent) {
-      if (e.target instanceof Element && !e.target.closest("[data-popover]"))
-        setMenu(false);
+      if (e.target instanceof Element && !e.target.closest("[data-popover]")) setMenu(false);
     }
     function key(e: KeyboardEvent) {
       if (e.key === "Escape") setMenu(false);
@@ -353,11 +352,14 @@ export default function Tab(props: Props) {
     };
   }, [paths, options, retry]);
 
-  const pairReady =
-    !!mergePair && mergePair.left === paths.left && mergePair.right === paths.right;
+  const pairReady = !!mergePair && mergePair.left === paths.left && mergePair.right === paths.right;
   const merging = !!extras.three && !!paths.left && !!paths.right;
   const previewing =
-    !merging && !!paths.left && !!paths.right && !folders && (binary || (view === "preview" && pairReady));
+    !merging &&
+    !!paths.left &&
+    !!paths.right &&
+    !folders &&
+    (binary || (view === "preview" && pairReady));
   const editing = merging || (!previewing && view === "edit" && pairReady);
   const fileLoaded = !!summary || editing || previewing;
   const loaded = fileLoaded || !!folders;
@@ -370,8 +372,10 @@ export default function Tab(props: Props) {
     toggleOptions: () => setMenu((m) => !m),
     togglePaths: () => setShowPaths((v) => !v),
     swap: () => accept({ left: paths.right, right: paths.left }, filePair),
-    refresh: () => (folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1)),
-    reload: () => (folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1)),
+    refresh: () =>
+      folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1),
+    reload: () =>
+      folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1),
     nav: (forward) =>
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "F7", shiftKey: !forward })),
   };
@@ -429,11 +433,7 @@ export default function Tab(props: Props) {
               const info = summary?.[side];
               return (
                 <section
-                  className={
-                    "file-card " +
-                    side +
-                    (active && props.hover === side ? " drag" : "")
-                  }
+                  className={"file-card " + side + (active && props.hover === side ? " drag" : "")}
                   key={side}
                 >
                   <div className="file-label">
@@ -456,13 +456,13 @@ export default function Tab(props: Props) {
                     }}
                   >
                     <input
-                      aria-label={t(folderMode ? "{side} folder path" : "{side} file path", { side: sideName[side] })}
+                      aria-label={t(folderMode ? "{side} folder path" : "{side} file path", {
+                        side: sideName[side],
+                      })}
                       value={draft[side]}
                       placeholder={folderMode ? t("Enter folder path…") : t("Enter file path…")}
                       spellCheck={false}
-                      onChange={(e) =>
-                        setDraft({ ...draft, [side]: e.target.value })
-                      }
+                      onChange={(e) => setDraft({ ...draft, [side]: e.target.value })}
                     />
                     {draft[side] !== paths[side] && (
                       <button
@@ -474,11 +474,7 @@ export default function Tab(props: Props) {
                         <Check />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="browse"
-                      onClick={() => void browse(side)}
-                    >
+                    <button type="button" className="browse" onClick={() => void browse(side)}>
                       <FolderOpen />
                       {t("Browse")}
                     </button>
@@ -492,9 +488,7 @@ export default function Tab(props: Props) {
           <div className="actions">
             <button
               disabled={!paths.left && !paths.right}
-              onClick={() =>
-                accept({ left: paths.right, right: paths.left }, filePair)
-              }
+              onClick={() => accept({ left: paths.right, right: paths.left }, filePair)}
             >
               <ArrowLeftRight />
               {t("Swap sides")}
@@ -519,8 +513,7 @@ export default function Tab(props: Props) {
                 onChange={(e) =>
                   setOptions({
                     ...options,
-                    whitespace: e.target
-                      .value as DiffOptions["whitespace"],
+                    whitespace: e.target.value as DiffOptions["whitespace"],
                   })
                 }
               >
@@ -533,9 +526,7 @@ export default function Tab(props: Props) {
               <input
                 type="checkbox"
                 checked={options.ignoreCase}
-                onChange={(e) =>
-                  setOptions({ ...options, ignoreCase: e.target.checked })
-                }
+                onChange={(e) => setOptions({ ...options, ignoreCase: e.target.checked })}
               />
               {t("Ignore case")}
             </label>
@@ -543,9 +534,7 @@ export default function Tab(props: Props) {
               <input
                 type="checkbox"
                 checked={options.ignoreCr}
-                onChange={(e) =>
-                  setOptions({ ...options, ignoreCr: e.target.checked })
-                }
+                onChange={(e) => setOptions({ ...options, ignoreCr: e.target.checked })}
               />
               {t("Ignore carriage returns")}
             </label>
@@ -579,7 +568,14 @@ export default function Tab(props: Props) {
             <Suspense fallback={<div className="center-message">{t("Opening merge…")}</div>}>
               <Merge3
                 key={paths.left + "\0" + extras.three!.base + "\0" + paths.right}
-                paths={{ left: paths.left, base: extras.three!.base, right: paths.right, output: extras.three!.output } as Merge3Paths}
+                paths={
+                  {
+                    left: paths.left,
+                    base: extras.three!.base,
+                    right: paths.right,
+                    output: extras.three!.output,
+                  } as Merge3Paths
+                }
                 active={active}
                 theme={theme}
                 options={options}
@@ -596,9 +592,7 @@ export default function Tab(props: Props) {
               <Preview key={paths.left + "\0" + paths.right} paths={paths} />
             </Suspense>
           ) : editing ? (
-            <Suspense
-              fallback={<div className="center-message">{t("Opening editor…")}</div>}
-            >
+            <Suspense fallback={<div className="center-message">{t("Opening editor…")}</div>}>
               <MergeEditor
                 key={paths.left + "\0" + paths.right}
                 active={active}
@@ -624,10 +618,7 @@ export default function Tab(props: Props) {
               </span>
               <h2>{t("Unable to compare the selected paths")}</h2>
               <p role="alert">{tError(shownError)}</p>
-              <button
-                className="outline"
-                onClick={() => setRetry((n) => n + 1)}
-              >
+              <button className="outline" onClick={() => setRetry((n) => n + 1)}>
                 {t("Retry")}
               </button>
             </div>
@@ -640,7 +631,10 @@ export default function Tab(props: Props) {
                   ? t("Reading the selected paths.")
                   : progress.phase === "scan"
                     ? t("{n} entries scanned", { n: progress.done })
-                    : t("{done} of {total} files read", { done: progress.done, total: progress.total })}
+                    : t("{done} of {total} files read", {
+                        done: progress.done,
+                        total: progress.total,
+                      })}
               </p>
               <button className="outline" onClick={cancel}>
                 {t("Cancel")}
@@ -678,22 +672,21 @@ export default function Tab(props: Props) {
               </span>
               <h2>
                 {paths.left || paths.right
-                  ? (folderMode ? t("Choose the second folder") : t("Choose the second file"))
+                  ? folderMode
+                    ? t("Choose the second folder")
+                    : t("Choose the second file")
                   : t("Open files or folders to compare")}
               </h2>
               <p>
                 {t("Drop a pair here, or choose the {which}.", {
-                  which: t(
-                    (paths.left ? "modified" : "original") + " " + noun,
-                  ),
+                  which: t((paths.left ? "modified" : "original") + " " + noun),
                 })}
               </p>
-              <button
-                className="filled"
-                onClick={() => void browse(paths.left ? "right" : "left")}
-              >
+              <button className="filled" onClick={() => void browse(paths.left ? "right" : "left")}>
                 <Plus />
-                {t("Open {which}", { which: t((paths.left ? "modified" : "original") + " " + noun) })}
+                {t("Open {which}", {
+                  which: t((paths.left ? "modified" : "original") + " " + noun),
+                })}
                 <ArrowUpRight size={14} />
               </button>
             </div>
@@ -727,9 +720,7 @@ export default function Tab(props: Props) {
         )}
         {summary && (
           <span className="encoding">
-            {sides
-              .map((s) => summary[s].encoding + " · " + summary[s].lineEnding)
-              .join("  /  ")}
+            {sides.map((s) => summary[s].encoding + " · " + summary[s].lineEnding).join("  /  ")}
           </span>
         )}
         <span className="footer-right">

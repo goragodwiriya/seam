@@ -32,16 +32,11 @@ export default function Editor(props: Props) {
     const cleanups: monaco.IDisposable[] = [];
     let raf = 0;
     for (const side of ["left", "right"] as const) {
-      const pane =
-        side === "left"
-          ? editor.getOriginalEditor()
-          : editor.getModifiedEditor();
+      const pane = side === "left" ? editor.getOriginalEditor() : editor.getModifiedEditor();
       cleanups.push(
         pane.onDidChangeCursorPosition((e) => {
-          const line =
-            current.current.frame.page[side][e.position.lineNumber - 1];
-          if (line)
-            current.current.onCursor(side, line.number, e.position.column);
+          const line = current.current.frame.page[side][e.position.lineNumber - 1];
+          if (line) current.current.onCursor(side, line.number, e.position.column);
         }),
       );
       cleanups.push(
@@ -58,8 +53,7 @@ export default function Editor(props: Props) {
             const rows = p[side];
             const top = rows[view.startLineNumber - 1]?.row;
             if (top === undefined) return;
-            const bottom =
-              rows[Math.min(view.endLineNumber, rows.length) - 1]?.row ?? top;
+            const bottom = rows[Math.min(view.endLineNumber, rows.length) - 1]?.row ?? top;
             current.current.onScroll(
               top,
               direction < 0 && top < p.start + 24
@@ -87,13 +81,8 @@ export default function Editor(props: Props) {
     function position() {
       if (!editor) return;
       const side: Side =
-        page.right.some((l) => l.row === frame.anchor) || !page.left.length
-          ? "right"
-          : "left";
-      const pane =
-        side === "left"
-          ? editor.getOriginalEditor()
-          : editor.getModifiedEditor();
+        page.right.some((l) => l.row === frame.anchor) || !page.left.length ? "right" : "left";
+      const pane = side === "left" ? editor.getOriginalEditor() : editor.getModifiedEditor();
       const i = page[side].findIndex((l) => l.row >= frame.anchor);
       const n = i < 0 ? Math.max(1, page[side].length) : i + 1;
       if (frame.navigate) pane.setPosition({ lineNumber: n, column: 1 });
@@ -103,10 +92,7 @@ export default function Editor(props: Props) {
       );
     }
     for (const side of ["left", "right"] as const) {
-      const pane =
-        side === "left"
-          ? editor.getOriginalEditor()
-          : editor.getModifiedEditor();
+      const pane = side === "left" ? editor.getOriginalEditor() : editor.getModifiedEditor();
       pane.updateOptions({
         lineNumbers: (n) => page[side][n - 1]?.number.toString() ?? "",
         lineNumbersMinChars: Math.max(3, String(summary[side].lines).length),

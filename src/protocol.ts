@@ -94,13 +94,7 @@ export interface FolderSummary {
 export interface FolderEntry {
   id: number;
   path: string;
-  status:
-    | "same"
-    | "modified"
-    | "leftOnly"
-    | "rightOnly"
-    | "typeChanged"
-    | "error";
+  status: "same" | "modified" | "leftOnly" | "rightOnly" | "typeChanged" | "error";
   left: FolderSide | null;
   right: FolderSide | null;
   expandable: boolean;
@@ -170,16 +164,14 @@ export const api = {
     invoke<string>("save_text", { path, text, expected }),
   clear: (slot: number) => invoke<void>("clear_diff", { slot }),
   launch: () => invoke<string[]>("launch_paths"),
-  compute: (request: ComputeRequest) =>
-    invoke<Comparison>("compare_paths", { ...request }),
+  compute: (request: ComputeRequest) => invoke<Comparison>("compare_paths", { ...request }),
   isFolder: (path: string) => invoke<boolean>("is_folder", { path }),
   copyEntries: (from: string, to: string, paths: string[], excludePatterns: string[]) =>
     invoke<Report>("copy_entries", { from, to, paths, excludePatterns }),
   /** Moves entries to the Trash, or removes them for good when `permanent`. */
   deleteEntries: (root: string, paths: string[], permanent: boolean) =>
     invoke<Report>("delete_entries", { root, paths, permanent }),
-  validateExclusions: (patterns: string[]) =>
-    invoke<void>("validate_exclusions", { patterns }),
+  validateExclusions: (patterns: string[]) => invoke<void>("validate_exclusions", { patterns }),
   /** Rows [start, start + count) of the visible tree; collapsed folders by path. */
   folderListing: (
     session: number,
@@ -210,17 +202,13 @@ export const api = {
     invoke<string>("git_snapshot", { path, reference }),
   launchOutput: () => invoke<string | null>("launch_output"),
   /** The first `limit` bytes of a file, as binary. */
-  readBytes: (path: string, limit: number) =>
-    invoke<ArrayBuffer>("read_bytes", { path, limit }),
+  readBytes: (path: string, limit: number) => invoke<ArrayBuffer>("read_bytes", { path, limit }),
   /** Native GTK chooser; the selection arrives as an `open-paths` event. */
   choosePaths: (folders: boolean, lang?: string) => invoke<void>("choose_paths", { folders, lang }),
   /** The session locale, e.g. "th_TH.UTF-8" (empty when unset). */
   systemLocale: () => invoke<string>("system_locale"),
   /** Opens with the default application, or shows the item in the file manager. */
-  openExternal: (path: string, reveal: boolean) =>
-    invoke<void>("open_external", { path, reveal }),
-  window: (request: WindowRequest) =>
-    invoke<DiffWindow>("read_window", { ...request }),
-  jump: (request: JumpRequest) =>
-    invoke<Hunk | null>("jump_diff", { ...request }),
+  openExternal: (path: string, reveal: boolean) => invoke<void>("open_external", { path, reveal }),
+  window: (request: WindowRequest) => invoke<DiffWindow>("read_window", { ...request }),
+  jump: (request: JumpRequest) => invoke<Hunk | null>("jump_diff", { ...request }),
 };

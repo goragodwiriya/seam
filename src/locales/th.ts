@@ -12,7 +12,8 @@ export const th: Record<string, string> = {
   "Apply paths": "ใช้พาธ",
   "Backups": "ไฟล์สำรอง",
   "Base (common ancestor)": "Base (ต้นทางร่วม)",
-  "Binary file detected. Text comparison is unavailable.": "เป็นไฟล์ไบนารี เปรียบเทียบแบบข้อความไม่ได้",
+  "Binary file detected. Text comparison is unavailable.":
+    "เป็นไฟล์ไบนารี เปรียบเทียบแบบข้อความไม่ได้",
   "Blank lines": "บรรทัดว่าง",
   "Both folders are empty": "ทั้งสองโฟลเดอร์ว่าง",
   "Both images are needed for a difference view.": "ต้องมีรูปทั้งสองฝั่งจึงจะแสดงความต่างได้",
@@ -23,12 +24,15 @@ export const th: Record<string, string> = {
   "Cancel": "ยกเลิก",
   "Changed": "ต่างกัน",
   "Changes": "ความต่าง",
-  "Checked rules skip matching files and entire folders on both sides.": "กฎที่ติ๊กไว้จะข้ามไฟล์และโฟลเดอร์ที่ตรงกันทั้งสองฝั่ง",
-  "Checks the modification time every 2 seconds and when the window gets focus.": "ตรวจเวลาแก้ไขทุก 2 วินาที และทุกครั้งที่กลับมาที่หน้าต่าง",
+  "Checked rules skip matching files and entire folders on both sides.":
+    "กฎที่ติ๊กไว้จะข้ามไฟล์และโฟลเดอร์ที่ตรงกันทั้งสองฝั่ง",
+  "Checks the modification time every 2 seconds and when the window gets focus.":
+    "ตรวจเวลาแก้ไขทุก 2 วินาที และทุกครั้งที่กลับมาที่หน้าต่าง",
   "Choose a regular file": "เลือกไฟล์ปกติ",
   "Choose the second file": "เลือกไฟล์ที่สอง",
   "Choose the second folder": "เลือกโฟลเดอร์ที่สอง",
-  "Choose two folders or two files of the same kind.": "เลือกโฟลเดอร์สองโฟลเดอร์ หรือไฟล์สองไฟล์ที่เป็นชนิดเดียวกัน",
+  "Choose two folders or two files of the same kind.":
+    "เลือกโฟลเดอร์สองโฟลเดอร์ หรือไฟล์สองไฟล์ที่เป็นชนิดเดียวกัน",
   "Clear selection": "ล้างการเลือก",
   "Close": "ปิด",
   "Close (Esc)": "ปิด (Esc)",
@@ -66,7 +70,8 @@ export const th: Record<string, string> = {
   "Copy selection to Modified": "คัดลอกที่เลือกไปฉบับแก้ไข",
   "Copy selection to Original": "คัดลอกที่เลือกไปต้นฉบับ",
   "Copy to {side}": "คัดลอกไป{side}",
-  "Copy {items} from {from} to {to}?\n\nExisting files in {to} are overwritten and folders are merged. Excluded names are skipped.": "คัดลอก {items} จาก{from}ไป{to}?\n\nไฟล์ที่มีอยู่แล้วใน{to}จะถูกเขียนทับ โฟลเดอร์จะถูกรวมเข้าด้วยกัน และข้ามชื่อที่ตั้งให้ตัดออก",
+  "Copy {items} from {from} to {to}?\n\nExisting files in {to} are overwritten and folders are merged. Excluded names are skipped.":
+    "คัดลอก {items} จาก{from}ไป{to}?\n\nไฟล์ที่มีอยู่แล้วใน{to}จะถูกเขียนทับ โฟลเดอร์จะถูกรวมเข้าด้วยกัน และข้ามชื่อที่ตั้งให้ตัดออก",
   "Copy {what} to {side}": "คัดลอก{what}ไป{side}",
   "Copying…": "กำลังคัดลอก…",
   "Could not reload the {side} file: {error}": "โหลดไฟล์{side}ใหม่ไม่ได้: {error}",
@@ -80,22 +85,26 @@ export const th: Record<string, string> = {
   "Delete selection in Original…": "ลบที่เลือกในต้นฉบับ…",
   "Delete this block from {side} (Ctrl)": "ลบบล็อกนี้ออกจาก{side} (Ctrl)",
   "Delete {what} in {side}…": "ลบ{what}ใน{side}…",
-  "Deleted by another program. Saving creates the file again.": "ถูกลบโดยโปรแกรมอื่น การบันทึกจะสร้างไฟล์ขึ้นใหม่",
+  "Deleted by another program. Saving creates the file again.":
+    "ถูกลบโดยโปรแกรมอื่น การบันทึกจะสร้างไฟล์ขึ้นใหม่",
   "Deleting…": "กำลังลบ…",
   "Diff options": "ตัวเลือกการเทียบ",
   "Diff options…": "ตัวเลือกการเทียบ…",
   "Difference": "ความต่าง",
-  "Difference search timed out; some blocks may be wider than necessary.": "ค้นหาความต่างเกินเวลา บางบล็อกอาจกว้างกว่าที่ควร",
+  "Difference search timed out; some blocks may be wider than necessary.":
+    "ค้นหาความต่างเกินเวลา บางบล็อกอาจกว้างกว่าที่ควร",
   "Differences": "ความต่าง",
   "Discard": "ทิ้ง",
   "Discard and reload": "ทิ้งแล้วโหลดใหม่",
-  "Discard unsaved edits in {sides} and reload from disk?": "ทิ้งการแก้ไขที่ยังไม่บันทึกใน{sides} แล้วโหลดจากดิสก์ใหม่?",
+  "Discard unsaved edits in {sides} and reload from disk?":
+    "ทิ้งการแก้ไขที่ยังไม่บันทึกใน{sides} แล้วโหลดจากดิสก์ใหม่?",
   "Drop a pair here, or choose the {which}.": "ลากคู่มาวางที่นี่ หรือเลือก{which}",
   "Edit": "แก้ไข",
   "Edit (Meld style)": "แก้ไข (แบบ Meld)",
   "Edit {name}": "แก้ไข {name}",
   "Editable comparison unavailable: {error}": "เปิดแบบแก้ไขไม่ได้: {error}",
-  "Editable side-by-side comparison with block copy": "เปรียบเทียบคู่กันแบบแก้ไขได้ พร้อมคัดลอกบล็อก",
+  "Editable side-by-side comparison with block copy":
+    "เปรียบเทียบคู่กันแบบแก้ไขได้ พร้อมคัดลอกบล็อก",
   "Editing is limited to files up to {1} MiB": "แก้ไขได้เฉพาะไฟล์ขนาดไม่เกิน {1} MiB",
   "Editor": "ตัวแก้ไข",
   "Enter file path…": "พิมพ์พาธไฟล์…",
@@ -139,7 +148,8 @@ export const th: Record<string, string> = {
   "Image comparison": "การเปรียบเทียบรูป",
   "Inline": "แบบรวม",
   "Inline (read-only)": "แบบรวม (อ่านอย่างเดียว)",
-  "Insert this block into {side} below its block (Shift)": "แทรกบล็อกนี้ลงใน{side} ต่อท้ายบล็อกคู่กัน (Shift)",
+  "Insert this block into {side} below its block (Shift)":
+    "แทรกบล็อกนี้ลงใน{side} ต่อท้ายบล็อกคู่กัน (Shift)",
   "Interface language": "ภาษาของโปรแกรม",
   "Invalid exclude regex: {error}": "regex สำหรับข้ามบรรทัดไม่ถูกต้อง: {error}",
   "Invalid line filter: {1}": "ตัวกรองบรรทัดไม่ถูกต้อง: {1}",
@@ -152,14 +162,16 @@ export const th: Record<string, string> = {
   "Last modified": "แก้ไขล่าสุด",
   "Letter case": "ตัวพิมพ์เล็กใหญ่",
   "Light": "สว่าง",
-  "Line endings (CRLF / LF) and a missing final newline": "line ending (CRLF / LF) และการขาดบรรทัดใหม่ท้ายไฟล์",
+  "Line endings (CRLF / LF) and a missing final newline":
+    "line ending (CRLF / LF) และการขาดบรรทัดใหม่ท้ายไฟล์",
   "Loading…": "กำลังโหลด…",
   "Local": "Local",
   "Local (yours)": "Local (ของคุณ)",
   "Local files": "ไฟล์ในเครื่อง",
   "Long lines · start at byte": "บรรทัดยาว · เริ่มที่ไบต์",
   "Main menu": "เมนูหลัก",
-  "Makes {to} match {from} for the entries in this scan. Excluded names are skipped. Nothing is written until you press Sync.": "ทำให้ {to} ตรงกับ {from} สำหรับรายการในการสแกนนี้ ข้ามชื่อที่ตั้งให้ตัดออก และจะไม่เขียนอะไรจนกว่าจะกด Sync",
+  "Makes {to} match {from} for the entries in this scan. Excluded names are skipped. Nothing is written until you press Sync.":
+    "ทำให้ {to} ตรงกับ {from} สำหรับรายการในการสแกนนี้ ข้ามชื่อที่ตั้งให้ตัดออก และจะไม่เขียนอะไรจนกว่าจะกด Sync",
   "Match case": "ตรงตัวพิมพ์",
   "Media": "ไฟล์สื่อ",
   "Merge all non-conflicting changes": "รวมทุกความต่างที่ไม่ชนกัน",
@@ -171,7 +183,8 @@ export const th: Record<string, string> = {
   "Move entries that exist only in {side} to the Trash": "ย้ายรายการที่มีเฉพาะใน{side}ไปถังขยะ",
   "Move to Trash": "ย้ายไปถังขยะ",
   "Move {items} in {side} to the Trash?": "ย้าย {items} ใน{side}ไปถังขยะ?",
-  "Much faster on large or network folders; a file edited without changing size or time is missed.": "เร็วกว่ามากกับโฟลเดอร์ใหญ่หรือบนเครือข่าย แต่จะไม่เห็นไฟล์ที่ถูกแก้โดยขนาดและเวลาไม่เปลี่ยน",
+  "Much faster on large or network folders; a file edited without changing size or time is missed.":
+    "เร็วกว่ามากกับโฟลเดอร์ใหญ่หรือบนเครือข่าย แต่จะไม่เห็นไฟล์ที่ถูกแก้โดยขนาดและเวลาไม่เปลี่ยน",
   "Name": "ชื่อ",
   "Names": "ชื่อ",
   "New comparison": "การเปรียบเทียบใหม่",
@@ -223,7 +236,8 @@ export const th: Record<string, string> = {
   "Previous difference": "ความต่างก่อนหน้า",
   "Previous difference (Shift+F7 / Alt+Up)": "ความต่างก่อนหน้า (Shift+F7 / Alt+↑)",
   "Project caches and dependencies": "แคชและ dependency ของโปรเจ็ค",
-  "Quick compare: same size and modified time means identical": "เทียบแบบเร็ว: ขนาดและเวลาแก้ไขเท่ากันถือว่าเหมือนกัน",
+  "Quick compare: same size and modified time means identical":
+    "เทียบแบบเร็ว: ขนาดและเวลาแก้ไขเท่ากันถือว่าเหมือนกัน",
   "Quit": "ออก",
   "Read-only windowed view (any file size)": "มุมมองอ่านอย่างเดียว (ไฟล์ขนาดเท่าใดก็ได้)",
   "Reading files…": "กำลังอ่านไฟล์…",
@@ -244,8 +258,10 @@ export const th: Record<string, string> = {
   "Remove this block from the result (Ctrl)": "ลบบล็อกนี้ออกจากผลรวม (Ctrl)",
   "Replace the {side} block with this one (Alt+{key})": "แทนบล็อกใน{side}ด้วยบล็อกนี้ (Alt+{key})",
   "Replace…": "แทนที่…",
-  "Repository {root} · on {branch}. The revision opens on the left as a read-only copy.": "Repository {root} · อยู่ที่ {branch} ฉบับจาก revision จะเปิดทางซ้ายเป็นสำเนาอ่านอย่างเดียว",
-  "Rescan quick folder comparisons when returning to the window": "สแกนโฟลเดอร์ใหม่เมื่อกลับมาที่หน้าต่าง (เฉพาะคู่ที่สแกนเร็ว)",
+  "Repository {root} · on {branch}. The revision opens on the left as a read-only copy.":
+    "Repository {root} · อยู่ที่ {branch} ฉบับจาก revision จะเปิดทางซ้ายเป็นสำเนาอ่านอย่างเดียว",
+  "Rescan quick folder comparisons when returning to the window":
+    "สแกนโฟลเดอร์ใหม่เมื่อกลับมาที่หน้าต่าง (เฉพาะคู่ที่สแกนเร็ว)",
   "Rescanning": "กำลังสแกนใหม่",
   "Restore defaults": "คืนค่าเริ่มต้น",
   "Result": "ผลรวม",
@@ -274,7 +290,8 @@ export const th: Record<string, string> = {
   "Show preview": "แสดงตัวอย่าง",
   "Show range": "แสดงช่วง",
   "Show whitespace characters": "แสดงอักขระช่องว่าง",
-  "Showing comparison text with the selected options applied.": "กำลังแสดงข้อความที่ปรับตามตัวเลือกที่เลือกไว้",
+  "Showing comparison text with the selected options applied.":
+    "กำลังแสดงข้อความที่ปรับตามตัวเลือกที่เลือกไว้",
   "Side by side": "คู่กัน",
   "Side-by-side folder comparison": "เปรียบเทียบโฟลเดอร์คู่กัน",
   "Size": "ขนาด",
@@ -299,13 +316,17 @@ export const th: Record<string, string> = {
   "Take Local block": "ใช้บล็อกจาก Local",
   "Take Remote block": "ใช้บล็อกจาก Remote",
   "Text comparison (new tabs)": "การเทียบข้อความ (แท็บใหม่)",
-  "Text files that differ only in the following count as identical (shown as “Equivalent”):": "ไฟล์ข้อความที่ต่างกันเพียงเรื่องต่อไปนี้ นับว่าเหมือนกัน (แสดงเป็น “เทียบเท่า”):",
+  "Text files that differ only in the following count as identical (shown as “Equivalent”):":
+    "ไฟล์ข้อความที่ต่างกันเพียงเรื่องต่อไปนี้ นับว่าเหมือนกัน (แสดงเป็น “เทียบเท่า”):",
   "Text in files on either side… (Enter)": "ข้อความในไฟล์ฝั่งใดฝั่งหนึ่ง… (Enter)",
   "The comparison was replaced by a newer one.": "การเปรียบเทียบถูกแทนที่ด้วยครั้งใหม่",
   "The files have no differences with the current options.": "ไฟล์ไม่มีความต่างตามตัวเลือกปัจจุบัน",
-  "The middle pane starts from Base. Without an output file, saving writes the result over Base. With one, non-conflicting changes are merged automatically.": "ช่องกลางเริ่มจาก Base ถ้าไม่ระบุไฟล์ผลลัพธ์ การบันทึกจะเขียนทับ Base ถ้าระบุ จะรวมความต่างที่ไม่ชนกันให้อัตโนมัติ",
-  "The {side} file changed on disk and you have unsaved edits.": "ไฟล์{side}บนดิสก์ถูกแก้ และคุณมีงานที่ยังไม่บันทึก",
-  "The {side} file was deleted on disk. Saving recreates it.": "ไฟล์{side}ถูกลบออกจากดิสก์ การบันทึกจะสร้างไฟล์ขึ้นใหม่",
+  "The middle pane starts from Base. Without an output file, saving writes the result over Base. With one, non-conflicting changes are merged automatically.":
+    "ช่องกลางเริ่มจาก Base ถ้าไม่ระบุไฟล์ผลลัพธ์ การบันทึกจะเขียนทับ Base ถ้าระบุ จะรวมความต่างที่ไม่ชนกันให้อัตโนมัติ",
+  "The {side} file changed on disk and you have unsaved edits.":
+    "ไฟล์{side}บนดิสก์ถูกแก้ และคุณมีงานที่ยังไม่บันทึก",
+  "The {side} file was deleted on disk. Saving recreates it.":
+    "ไฟล์{side}ถูกลบออกจากดิสก์ การบันทึกจะสร้างไฟล์ขึ้นใหม่",
   "Theme": "ธีม",
   "This file does not exist yet. Saving creates it.": "ยังไม่มีไฟล์นี้ การบันทึกจะสร้างไฟล์ให้",
   "Three-way merge": "รวม 3 ทาง (3-way merge)",
@@ -373,10 +394,13 @@ export const th: Record<string, string> = {
   "{n} rows": "{n} แถว",
   "{n} selected": "เลือก {n}",
   "{n} selected items": "{n} รายการที่เลือก",
-  "{n} tab(s) have unsaved changes. Close Seam anyway?": "มี {n} แท็บที่ยังไม่บันทึก จะปิด Seam หรือไม่?",
+  "{n} tab(s) have unsaved changes. Close Seam anyway?":
+    "มี {n} แท็บที่ยังไม่บันทึก จะปิด Seam หรือไม่?",
   "{n} unreadable": "อ่านไม่ได้ {n}",
-  "{path}\n\nwas deleted by another program after you opened it. Saving creates it again with your version. Folders above it are created if needed.": "{path}\n\nถูกลบโดยโปรแกรมอื่นหลังจากคุณเปิด การบันทึกจะสร้างไฟล์ขึ้นใหม่ด้วยฉบับของคุณ และสร้างโฟลเดอร์ที่จำเป็นให้",
-  "{path} changed on disk since it was opened.\nOverwrite it with your version?": "{path} ถูกแก้บนดิสก์หลังจากเปิด\nเขียนทับด้วยฉบับของคุณหรือไม่?",
+  "{path}\n\nwas deleted by another program after you opened it. Saving creates it again with your version. Folders above it are created if needed.":
+    "{path}\n\nถูกลบโดยโปรแกรมอื่นหลังจากคุณเปิด การบันทึกจะสร้างไฟล์ขึ้นใหม่ด้วยฉบับของคุณ และสร้างโฟลเดอร์ที่จำเป็นให้",
+  "{path} changed on disk since it was opened.\nOverwrite it with your version?":
+    "{path} ถูกแก้บนดิสก์หลังจากเปิด\nเขียนทับด้วยฉบับของคุณหรือไม่?",
   "{side} already matches.": "{side}ตรงกันอยู่แล้ว",
   "{side} file path": "พาธไฟล์{side}",
   "{side} folder path": "พาธโฟลเดอร์{side}",
