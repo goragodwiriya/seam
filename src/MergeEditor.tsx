@@ -135,7 +135,10 @@ export default function MergeEditor(props: Props) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [count, setCount] = useState(0);
+  /** The current block: the one the cursor is in, which the replace buttons act on. */
   const [selected, setSelected] = useState<number>();
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
   const [bands, setBands] = useState<Band[]>([]);
   const [height, setHeight] = useState(0);
   const [mode, setMode] = useState<Mode>("copy");
@@ -185,8 +188,9 @@ export default function MergeEditor(props: Props) {
       if (!ed) continue;
       const lines = ed.getModel()!.getLineCount();
       const list: monaco.editor.IModelDeltaDecoration[] = [];
-      for (const c of chunks.current) {
+      chunks.current.forEach((c, index) => {
         const [s, e] = c[side];
+        const now = index === selectedRef.current ? " merge-current" : "";
         const ruler = {
           color: c.kind === "change" ? "#5b8fd9" : "#62a85a",
           position: monaco.editor.OverviewRulerLane.Full,
@@ -197,17 +201,19 @@ export default function MergeEditor(props: Props) {
             range: new monaco.Range(below ? lines : s, 1, below ? lines : s, 1),
             options: {
               isWholeLine: true,
-              className: below ? "merge-gap-after" : "merge-gap-before",
+              className: (below ? "merge-gap-after" : "merge-gap-before") + now,
+              linesDecorationsClassName: now ? "merge-current-gutter" : undefined,
               overviewRuler: ruler,
             },
           });
-          continue;
+          return;
         }
         list.push({
           range: new monaco.Range(s, 1, e - 1, 1),
           options: {
             isWholeLine: true,
-            className: "merge-line merge-" + c.kind,
+            className: "merge-line merge-" + c.kind + now,
+            linesDecorationsClassName: now ? "merge-current-gutter" : undefined,
             overviewRuler: ruler,
           },
         });
@@ -216,12 +222,25 @@ export default function MergeEditor(props: Props) {
           if (r.startLineNumber === r.endLineNumber && r.startColumn === r.endColumn) continue;
           list.push({ range: r, options: { inlineClassName: "merge-inner-" + c.kind } });
         }
-      }
+      });
       marks.current[side] ??= ed.createDecorationsCollection();
       marks.current[side]!.set(list);
     }
   }, []);
 
+  /** Follows the cursor of the focused pane: the block it is in becomes the current one. */
+  const syncSelection = () => {
+    const side = focused.current;
+    const line = editors.current[side]?.getPosition()?.lineNumber;
+    const i = line === undefined ? -1 : chunkAt(chunks.current, side, line);
+    setSelected(i >= 0 ? i : undefined);
+  };
+  /** Unsaved edits, read from the editor so it is right straight after an edit. */
+  const isDirty = (side: Side) => {
+    const model = editors.current[side]?.getModel();
+    const doc = docsRef.current?.[side];
+    return !!model && !!doc && model.getAlternativeVersionId() !== doc.saved;
+  };
   const computedFor = useRef("");
   const worker = useRef<Worker>();
   const request = useRef({ id: 0, key: "", busy: false });
@@ -261,11 +280,11 @@ export default function MergeEditor(props: Props) {
         additions: result.chunks.reduce((n, c) => n + c.right[1] - c.right[0], 0),
         deletions: result.chunks.reduce((n, c) => n + c.left[1] - c.left[0], 0),
       });
-      decorate();
       if (opening.current) {
         opening.current = false;
         reveal(0, focused.current, false);
-      }
+      } else syncSelection();
+      decorate();
       draw();
     },
     [decorate, draw],
@@ -389,10 +408,14 @@ export default function MergeEditor(props: Props) {
           disposables.push(
             model,
             ed,
-            ed.onDidFocusEditorText(() => (focused.current = side)),
-            ed.onDidChangeCursorPosition((e) =>
-              current.current.onCursor(side, e.position.lineNumber, e.position.column),
-            ),
+            ed.onDidFocusEditorText(() => {
+              focused.current = side;
+              syncSelection();
+            }),
+            ed.onDidChangeCursorPosition((e) => {
+              current.current.onCursor(side, e.position.lineNumber, e.position.column);
+              if (side === focused.current) syncSelection();
+            }),
             model.onDidChangeContent(() => {
               const dirty = model.getAlternativeVersionId() !== docsRef.current?.[side].saved;
               setDocs((prev) =>
@@ -456,6 +479,7 @@ export default function MergeEditor(props: Props) {
   useEffect(() => {
     if (ready) recompute();
   }, [props.options, ready, recompute]);
+  useEffect(() => decorate(), [selected, decorate]);
   useEffect(() => {
     monaco.editor.setTheme(themeName(props.theme));
   }, [props.theme]);
@@ -591,8 +615,7 @@ export default function MergeEditor(props: Props) {
    * folder comparison the pair came from.
    */
   const finish = async (forward: boolean) => {
-    const d = docsRef.current;
-    const edited = d ? sides.filter((s) => d[s].dirty && !current.current.readOnly?.[s]) : [];
+    const edited = sides.filter((s) => isDirty(s) && !current.current.readOnly?.[s]);
     const more = !!current.current.hasNeighbours;
     const which = edited.map((s) => names[s]).join(t(" and "));
     const end = forward ? t("This was the last difference.") : t("This was the first difference.");
@@ -627,37 +650,36 @@ export default function MergeEditor(props: Props) {
       ).catch(() => {});
   };
   /**
-   * Copies the block at the cursor into `to` and moves to the next or previous block.
-   * Without a block at the cursor it only moves; past the end it hands over to `finish`.
+   * Copies the current block (the one at the cursor) into `to` and makes the next or previous
+   * block current. Past the end it hands over to `finish`. Does nothing without a current block.
    */
   const step = (to: Side, forward: boolean) => {
     const from = other(to);
     if (current.current.readOnly?.[to] || !editors.current[from]) return;
     ensureFresh();
     const side = focused.current;
-    let line = editors.current[side]?.getPosition()?.lineNumber ?? 1;
-    let at = side;
-    const i = chunkAt(chunks.current, side, line);
-    if (i >= 0) {
-      // The copied side does not change, so its line numbers stay valid.
-      line = chunks.current[i][from][0];
-      at = from;
-      act(i, from, "copy");
-      ensureFresh();
-    }
+    const cursor = editors.current[side]?.getPosition()?.lineNumber ?? 0;
+    const i = chunkAt(chunks.current, side, cursor);
+    if (i < 0) return;
+    // The copied side does not change, so its line numbers stay valid.
+    const line = chunks.current[i][from][0];
+    act(i, from, "copy");
+    ensureFresh();
     const list = chunks.current;
     let next = -1;
-    if (forward) next = list.findIndex((c) => (i >= 0 ? c[at][0] >= line : c[at][0] > line));
+    if (forward) next = list.findIndex((c) => c[from][0] >= line);
     else
       for (let k = list.length - 1; k >= 0 && next < 0; k--)
-        if (Math.max(list[k][at][1] - 1, list[k][at][0]) < line) next = k;
+        if (Math.max(list[k][from][1] - 1, list[k][from][0]) < line) next = k;
+    focused.current = from;
+    const ed = editors.current[from]!;
+    ed.focus();
     if (next < 0) {
+      ed.setPosition({ lineNumber: Math.max(1, line), column: 1 });
       void finish(forward);
       return;
     }
-    focused.current = at;
-    reveal(next, at, true);
-    editors.current[at]?.focus();
+    reveal(next, from, true);
   };
   /** Copies every block into `to` as one undoable edit. */
   const pushAll = (to: Side) => {
@@ -1023,7 +1045,7 @@ export default function MergeEditor(props: Props) {
                 <button
                   key={String(forward)}
                   className="square"
-                  disabled={!count || !!props.readOnly?.[to]}
+                  disabled={selected === undefined || !!props.readOnly?.[to]}
                   title={label}
                   aria-label={label}
                   onMouseDown={(e) => e.preventDefault()}

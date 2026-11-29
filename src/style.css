@@ -964,7 +964,23 @@ footer {
   stroke: var(--merge-insert-edge);
 }
 .band.active {
+  stroke: var(--accent);
   stroke-width: 2;
+}
+/* The current block, which the replace buttons act on: an accent bar and edge. */
+.merge-line.merge-current {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset -1px 0 0 var(--accent);
+}
+.merge-gap-before.merge-current {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.merge-gap-after.merge-current {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.merge-current-gutter {
+  background: var(--accent);
 }
 .block-action {
   position: absolute;
