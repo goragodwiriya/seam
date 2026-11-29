@@ -293,6 +293,16 @@ async fn folder_search(
         .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+fn folder_neighbour(
+    session: u64,
+    path: String,
+    forward: bool,
+    statuses: Vec<Status>,
+    state: State<'_, Sessions>,
+) -> Result<Option<String>, String> {
+    Ok(folder(&state, session)?.neighbour(&path, forward, &statuses))
+}
+#[tauri::command]
 fn sync_plan(
     session: u64,
     from: folder::Side,
@@ -323,6 +333,8 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Sessions::default())
         .manage(launch)
+        .manage(desktop::Geometry::default())
+        .on_window_event(desktop::track_geometry)
         .setup(desktop::setup)
         .invoke_handler(tauri::generate_handler![
             clear_diff,
@@ -330,6 +342,7 @@ fn main() {
             jump_diff,
             compare_paths,
             folder_listing,
+            folder_neighbour,
             validate_exclusions,
             read_text,
             save_text,

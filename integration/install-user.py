@@ -38,4 +38,12 @@ for action in source.glob("*.nemo_action"):
     install(data / "nemo/actions" / action.name, action_text, 0o644)
 provider = (source / "seam_compare.py").read_text().replace('"/usr/bin/seam"', repr(str(binary)))
 install(data / "nautilus-python/extensions/seam_compare.py", provider, 0o644)
-print(f"Installed Seam context actions under {data}")
+# A menu entry and icon, so docks and window lists match the "seam" window class to an icon.
+install(data / "icons/hicolor/128x128/apps/seam.png", source.parent / "src-tauri/icons/128x128.png", 0o644)
+# Desktop entry quoting: escape inside double quotes, then escape backslashes again as a string value.
+quoted = '"' + "".join("\\" + c if c in '"`$\\' else c for c in str(binary)) + '"'
+quoted = quoted.replace("\\", "\\\\").replace("%", "%%")
+entry = (source.parent / "src-tauri/seam.desktop").read_text()
+entry = entry.replace("Exec=seam %F", "Exec=" + quoted + " %F")
+install(data / "applications/seam.desktop", entry, 0o644)
+print(f"Installed Seam, its menu entry and context actions under {data}")

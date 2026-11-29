@@ -194,6 +194,9 @@ export const api = {
   /** Searches file contents on both sides; returns the number of matching entries. */
   folderSearch: (session: number, needle: string, regex: boolean, caseSensitive: boolean) =>
     invoke<number>("folder_search", { session, needle, regex, caseSensitive }),
+  /** The next or previous differing file after `path` in a folder scan. */
+  folderNeighbour: (session: number, path: string, forward: boolean, statuses: FolderStatus[]) =>
+    invoke<string | null>("folder_neighbour", { session, path, forward, statuses }),
   syncPlan: (session: number, from: "left" | "right", deleteExtra: boolean) =>
     invoke<SyncPlan>("sync_plan", { session, from, deleteExtra }),
   gitInfo: (path: string) => invoke<GitInfo>("git_info", { path }),

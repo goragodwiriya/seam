@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Files open on their first difference, in every view including three-way merge.
+- Buttons beside each path replace the block on the other side and move to the previous or next difference, or replace every difference. Past the last difference of a file opened from a folder comparison, Seam offers to save and opens the next file that differs.
+- Browse starts at the path in the path bar. The path bar remembers whether it is shown, and each path sits over its own pane.
+- The folder list drops the Status column; row colours show the status and the tooltip names it.
+- The window remembers its size and whether it was maximised.
+- `integration/install-user.py` also installs a menu entry and icon.
+
 ## 1.0.0 — 2026-11-29
 
 The first public release.

@@ -1,7 +1,17 @@
 import { plural, t, tError } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, message, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { ChevronDown, ChevronUp, Save } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowDownRight,
+  ArrowUpLeft,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronUp,
+  Save,
+} from "lucide-react";
 import { language, monaco, themeName } from "./monaco";
 import { api, type DiffOptions, type Paths, type Side } from "./protocol";
 import {
@@ -26,6 +36,10 @@ export interface MergeHandle {
   next: () => void;
   prev: () => void;
   push: (to: Side) => void;
+  /** Copies the current block into `to`, then moves to the next or previous block. */
+  step?: (to: Side, forward: boolean) => void;
+  /** Copies every block into `to`. */
+  pushAll?: (to: Side) => void;
   exportPatch: () => void;
   /** Reloads both files from disk (asks first about unsaved edits). */
   reload?: () => void;
@@ -87,6 +101,10 @@ interface Props {
   labels?: Partial<Record<Side, string>>;
   /** Reports whether an open file was deleted by another program. */
   onDeleted?: (deleted: boolean) => void;
+  /** Opens the differing file after (or before) this one; false when there is none. */
+  onEnd?: (forward: boolean) => Promise<boolean>;
+  /** The pair came from a folder comparison, so there may be another file to open. */
+  hasNeighbours?: boolean;
 }
 
 const LINK = 64;
@@ -568,6 +586,97 @@ export default function MergeEditor(props: Props) {
     reveal(i, side, true);
     ed.focus();
   }, []);
+  /**
+   * Past the last (or first) block: offers to save, then opens the next differing file of the
+   * folder comparison the pair came from.
+   */
+  const finish = async (forward: boolean) => {
+    const d = docsRef.current;
+    const edited = d ? sides.filter((s) => d[s].dirty && !current.current.readOnly?.[s]) : [];
+    const more = !!current.current.hasNeighbours;
+    const which = edited.map((s) => names[s]).join(t(" and "));
+    const end = forward ? t("This was the last difference.") : t("This was the first difference.");
+    if (edited.length) {
+      const yes = t("Save");
+      const no = more ? t("Don't save") : t("Not now");
+      const choice = await message(
+        end +
+          " " +
+          (more
+            ? t("Save {sides} before opening the next file?", { sides: which })
+            : t("Save {sides}?", { sides: which })),
+        {
+          title: t("Unsaved changes"),
+          kind: "warning",
+          buttons: { yes, no, cancel: t("Cancel") },
+        },
+      ).catch(() => "Cancel");
+      if (choice === yes || choice === "Yes") {
+        for (const side of edited) if (!(await save(side))) return;
+      } else if (!more || (choice !== no && choice !== "No")) return;
+    } else if (!more) {
+      await message(end, { title: t("Differences"), kind: "info" }).catch(() => {});
+      return;
+    }
+    if (!(await current.current.onEnd?.(forward)))
+      await message(
+        forward
+          ? t("No more files with differences after this one in the folder comparison.")
+          : t("No more files with differences before this one in the folder comparison."),
+        { title: t("Differences"), kind: "info" },
+      ).catch(() => {});
+  };
+  /**
+   * Copies the block at the cursor into `to` and moves to the next or previous block.
+   * Without a block at the cursor it only moves; past the end it hands over to `finish`.
+   */
+  const step = (to: Side, forward: boolean) => {
+    const from = other(to);
+    if (current.current.readOnly?.[to] || !editors.current[from]) return;
+    ensureFresh();
+    const side = focused.current;
+    let line = editors.current[side]?.getPosition()?.lineNumber ?? 1;
+    let at = side;
+    const i = chunkAt(chunks.current, side, line);
+    if (i >= 0) {
+      // The copied side does not change, so its line numbers stay valid.
+      line = chunks.current[i][from][0];
+      at = from;
+      act(i, from, "copy");
+      ensureFresh();
+    }
+    const list = chunks.current;
+    let next = -1;
+    if (forward) next = list.findIndex((c) => (i >= 0 ? c[at][0] >= line : c[at][0] > line));
+    else
+      for (let k = list.length - 1; k >= 0 && next < 0; k--)
+        if (Math.max(list[k][at][1] - 1, list[k][at][0]) < line) next = k;
+    if (next < 0) {
+      void finish(forward);
+      return;
+    }
+    focused.current = at;
+    reveal(next, at, true);
+    editors.current[at]?.focus();
+  };
+  /** Copies every block into `to` as one undoable edit. */
+  const pushAll = (to: Side) => {
+    const from = other(to);
+    const ed = editors.current[to];
+    if (current.current.readOnly?.[to] || !ed || !editors.current[from]) return;
+    ensureFresh();
+    if (!chunks.current.length) return;
+    const model = ed.getModel()!;
+    const edits = chunks.current.map((c) => {
+      const edit = lineEdit(model, c[to][0], c[to][1], lines(from, c[from]), model.getEOL());
+      return { range: monaco.Range.lift(edit.range), text: edit.text, forceMoveMarkers: true };
+    });
+    ed.pushUndoStop();
+    ed.executeEdits("seam-merge", edits);
+    ed.pushUndoStop();
+    recompute(true);
+    ed.focus();
+  };
   const push = useCallback((to: Side, how: Mode) => {
     const from = other(to);
     const side = focused.current;
@@ -686,10 +795,11 @@ export default function MergeEditor(props: Props) {
     setChanged((c) => ({ ...c, [side]: undefined }));
   };
 
-  const save = async (side: Side, force = false) => {
+  /** Saves one side; true when the file on disk now holds the text. */
+  const save = async (side: Side, force = false): Promise<boolean> => {
     const ed = editors.current[side];
     const doc = docsRef.current?.[side];
-    if (!ed || !doc || current.current.readOnly?.[side]) return;
+    if (!ed || !doc || current.current.readOnly?.[side]) return false;
     const model = ed.getModel()!;
     const version = model.getAlternativeVersionId();
     // Check the disk first, also when watching is off: a deleted file is
@@ -710,7 +820,7 @@ export default function MergeEditor(props: Props) {
             cancelLabel: t("Cancel"),
           },
         ).catch(() => false);
-        if (!ok) return;
+        if (!ok) return false;
         return save(side, true);
       }
     }
@@ -733,6 +843,7 @@ export default function MergeEditor(props: Props) {
           },
       );
       current.current.onSaved();
+      return true;
     } catch (e) {
       const text = String(e);
       if (text.startsWith("CONFLICT:")) {
@@ -747,11 +858,12 @@ export default function MergeEditor(props: Props) {
             cancelLabel: t("Cancel"),
           },
         ).catch(() => false);
-        if (overwrite) await save(side, true);
-      } else
-        await message(tError(text), { title: t("Unable to save"), kind: "error" }).catch(() =>
-          setError(text),
-        );
+        return overwrite ? save(side, true) : false;
+      }
+      await message(tError(text), { title: t("Unable to save"), kind: "error" }).catch(() =>
+        setError(text),
+      );
+      return false;
     }
   };
   const saveRef = useRef(save);
@@ -802,6 +914,8 @@ export default function MergeEditor(props: Props) {
     next: () => go(true),
     prev: () => go(false),
     push: (to) => push(to, "copy"),
+    step,
+    pushAll,
     exportPatch: () => void exportPatch(),
     reload: () =>
       void (async () => {
@@ -886,6 +1000,48 @@ export default function MergeEditor(props: Props) {
               onClick={() => void save(side)}
             >
               <Save size={15} />
+            </button>
+            {[false, true].map((forward) => {
+              const to = other(side);
+              const back = !forward;
+              const Icon =
+                side === "left"
+                  ? back
+                    ? ArrowUpRight
+                    : ArrowDownRight
+                  : back
+                    ? ArrowUpLeft
+                    : ArrowDownLeft;
+              const label = back
+                ? t("Replace the {side} block, then go to the previous difference", {
+                    side: sideName[to],
+                  })
+                : t("Replace the {side} block, then go to the next difference", {
+                    side: sideName[to],
+                  });
+              return (
+                <button
+                  key={String(forward)}
+                  className="square"
+                  disabled={!count || !!props.readOnly?.[to]}
+                  title={label}
+                  aria-label={label}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => step(to, forward)}
+                >
+                  <Icon size={15} />
+                </button>
+              );
+            })}
+            <button
+              className="square"
+              disabled={!count || !!props.readOnly?.[other(side)]}
+              title={t("Replace all differences in {side}", { side: sideName[other(side)] })}
+              aria-label={t("Replace all differences in {side}", { side: sideName[other(side)] })}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pushAll(other(side))}
+            >
+              {side === "left" ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
             </button>
           </div>
         ))}

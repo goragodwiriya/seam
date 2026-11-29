@@ -56,6 +56,7 @@ seam docs/demo/merge/local.js docs/demo/merge/base.js docs/demo/merge/remote.js
 - **File → Open files…** (Ctrl+O), drag two files onto the window, or right-click them in the file manager.
 - **View** switches between *Edit* (editable, files up to 32 MiB), *Split* and *Inline* (read-only, any size) and *Preview*. Images and other binary files open in Preview automatically.
 - **F7 / Shift+F7** (or Alt+↓ / Alt+↑) jump between differences. **Alt+→ / Alt+←** copy the block at the cursor to the other side.
+- The arrow buttons beside each path replace the block on the other side and move to the previous or next difference; the double arrow replaces every difference. Past the last difference of a file opened from a folder comparison, Seam offers to save and then opens the next file that differs.
 - **Ctrl+F / Ctrl+H** open find and replace, **Ctrl+S** saves the focused side, and **Ctrl+Shift+S** saves both.
 - **View → Diff options…** can ignore whitespace, case, carriage returns, blank lines, or lines that match a regex.
 - **File → Export patch…** writes a unified diff that works with `patch` and `git apply`.
@@ -122,7 +123,7 @@ cargo test --release --locked --manifest-path src-tauri/Cargo.toml
 cargo clippy --release --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-To use a locally built binary with the file manager actions without installing the package, run `python3 integration/install-user.py`. It installs into `~/.local/share` and reads the binary from `release/seam`, so copy `src-tauri/target/release/seam` there first.
+To use a locally built binary with the file manager actions without installing the package, run `python3 integration/install-user.py`. It installs the program, a menu entry with its icon, and the file manager actions into `~/.local/share`, and reads the binary from `release/seam`, so copy `src-tauri/target/release/seam` there first.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes how the engine, the views and the IPC commands fit together.
 

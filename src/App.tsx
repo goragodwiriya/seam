@@ -504,6 +504,26 @@ export default function App() {
           disabled: !editing,
           run: () => merge()?.push("left"),
         },
+        {
+          label: t("Replace Modified block, then next"),
+          disabled: !editing || !!tab?.three,
+          run: () => merge()?.step?.("right", true),
+        },
+        {
+          label: t("Replace Original block, then next"),
+          disabled: !editing || !!tab?.three,
+          run: () => merge()?.step?.("left", true),
+        },
+        {
+          label: t("Replace all in Modified"),
+          disabled: !editing || !!tab?.three,
+          run: () => merge()?.pushAll?.("right"),
+        },
+        {
+          label: t("Replace all in Original"),
+          disabled: !editing || !!tab?.three,
+          run: () => merge()?.pushAll?.("left"),
+        },
         "-",
         {
           label: t("Next conflict"),
@@ -663,7 +683,10 @@ export default function App() {
           statuses={folderFilters.statuses}
           onInfo={onInfo}
           onRemember={remember}
-          onOpen={(pair, files) => openPaths(pair, files)}
+          onOpen={(pair, files, extras) => openPaths(pair, files, extras)}
+          onNeighbour={(tab, path, forward) =>
+            commands.current[tab]?.folder()?.neighbour(path, forward) ?? Promise.resolve(undefined)
+          }
           commands={commands}
           prefs={prefs}
           onGit={(path) => setGitFor(path)}

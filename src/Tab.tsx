@@ -51,6 +51,8 @@ export interface PairExtras {
   labels?: Partial<Record<Side, string>>;
   /** Sides that are temporary copies and must not be edited. */
   readOnly?: Partial<Record<Side, boolean>>;
+  /** The folder tab this file pair was opened from, and its path relative to those folders. */
+  origin?: { tab: number; path: string };
 }
 export type TabRequestBody =
   | ({ kind: "pair"; paths: Paths; files?: boolean } & PairExtras)
@@ -97,7 +99,13 @@ interface Props {
   onInfo: (id: number, info: TabInfo) => void;
   onRemember: (pair: Paths) => void;
   /** Opens a pair in another tab; `files` allows one side to be missing. */
-  onOpen: (pair: Paths, files: boolean) => void;
+  onOpen: (pair: Paths, files: boolean, extras?: PairExtras) => void;
+  /** The differing file before or after `path` in folder tab `tab`. */
+  onNeighbour: (
+    tab: number,
+    path: string,
+    forward: boolean,
+  ) => Promise<{ path: string; pair: Paths } | undefined>;
   commands: React.MutableRefObject<Record<number, TabCommands>>;
   prefs: Prefs;
   onGit: (path: string) => void;
@@ -119,7 +127,13 @@ export default function Tab(props: Props) {
     const v = saved<string>("view", "edit");
     return v === "split" || v === "inline" ? v : "edit";
   });
-  const [showPaths, setShowPaths] = useState(false);
+  const [showPaths, setShowPaths] = useState(() => saved("showPaths", false));
+  function togglePaths() {
+    setShowPaths((v) => {
+      save("showPaths", !v);
+      return !v;
+    });
+  }
   /** The pair cannot be read as text: show the preview instead. */
   const [binary, setBinary] = useState(false);
   const [folderStatus, setFolderStatus] = useState({ selected: 0, text: "" });
@@ -193,6 +207,19 @@ export default function Tab(props: Props) {
       setMenu(false);
     });
   }
+  /**
+   * Replaces this pair with the differing file before or after it in the folder tab it came
+   * from. The editor has already dealt with unsaved edits. False when there is none.
+   */
+  async function openNeighbour(forward: boolean) {
+    const origin = extrasRef.current.origin;
+    if (!origin) return false;
+    const found = await props.onNeighbour(origin.tab, origin.path, forward);
+    if (!found) return false;
+    markDirty(false);
+    accept(found.pair, true, { origin: { tab: origin.tab, path: found.path } });
+    return true;
+  }
   function assign(side: Side, path: string) {
     accept({ ...input.current, [side]: path });
   }
@@ -218,7 +245,12 @@ export default function Tab(props: Props) {
     const r = props.request;
     if (!r) return;
     if (r.kind === "pair")
-      accept(r.paths, !!r.files, { three: r.three, labels: r.labels, readOnly: r.readOnly });
+      accept(r.paths, !!r.files, {
+        three: r.three,
+        labels: r.labels,
+        readOnly: r.readOnly,
+        origin: r.origin,
+      });
     else assign(r.side, r.path);
   }, [props.request?.seq]);
   useEffect(() => {
@@ -375,7 +407,7 @@ export default function Tab(props: Props) {
     folder: () => (folders ? folderHandle.current : undefined),
     setView: chooseView,
     toggleOptions: () => setMenu((m) => !m),
-    togglePaths: () => setShowPaths((v) => !v),
+    togglePaths,
     swap: () => accept({ left: paths.right, right: paths.left }, filePair),
     refresh: () =>
       folders ? quietRefresh() : editing ? mergeHandle.current?.reload?.() : setRetry((n) => n + 1),
@@ -432,7 +464,7 @@ export default function Tab(props: Props) {
           </div>
         )}
         {(!loaded || showPaths) && (
-          <div className="file-pair">
+          <div className={"file-pair" + (folders ? " folders" : "")}>
             {sides.map((side) => {
               const Icon = side === "left" ? FileMinus2 : FilePlus2;
               const info = summary?.[side];
@@ -614,6 +646,8 @@ export default function Tab(props: Props) {
                 labels={extras.labels}
                 readOnly={extras.readOnly}
                 onDeleted={setDeleted}
+                onEnd={openNeighbour}
+                hasNeighbours={!!extras.origin}
               />
             </Suspense>
           ) : shownError ? (
@@ -654,7 +688,9 @@ export default function Tab(props: Props) {
               exclusions={props.exclusions}
               memory={folderMemory.current}
               refreshing={refreshing}
-              onOpen={props.onOpen}
+              onOpen={(pair, files, path) =>
+                props.onOpen(pair, files, { origin: { tab: id, path } })
+              }
               refresh={quietRefresh}
               handle={folderHandle}
               onStatus={(selected, text) => setFolderStatus({ selected, text })}

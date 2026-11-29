@@ -6,7 +6,7 @@ use std::{
     sync::Mutex,
     time::Duration,
 };
-use tauri::{App, AppHandle, Emitter, Manager, State};
+use tauri::{App, AppHandle, Emitter, LogicalSize, Manager, State, Window, WindowEvent};
 
 pub struct Launch {
     paths: Mutex<Vec<String>>,
@@ -219,10 +219,79 @@ fn choose(
     dialog.show();
 }
 
+/// The window's size before it was maximised, and whether it is maximised, kept between runs.
+#[derive(Default)]
+pub struct Geometry(Mutex<GeometryState>);
+#[derive(Default, Clone, Copy)]
+struct GeometryState {
+    normal: Option<(f64, f64)>,
+    maximized: bool,
+}
+fn geometry_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|dir| dir.join("window"))
+}
+/// "width height" in logical pixels, then "max" when the window was maximised.
+fn parse_geometry(text: &str) -> Option<(f64, f64, bool)> {
+    let mut parts = text.split_whitespace();
+    let width: f64 = parts.next()?.parse().ok()?;
+    let height: f64 = parts.next()?.parse().ok()?;
+    let sane = |v: f64| (200.0..=20_000.0).contains(&v);
+    (sane(width) && sane(height)).then_some((width, height, parts.next() == Some("max")))
+}
+fn restore_geometry(window: &tauri::WebviewWindow) {
+    let saved = geometry_file(window.app_handle())
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| parse_geometry(&text));
+    if let Some((width, height, maximized)) = saved {
+        let _ = window.set_size(LogicalSize::new(width, height));
+        if maximized {
+            let _ = window.maximize();
+        }
+    }
+}
+/// Follows resizes, and writes the size when the window closes.
+pub fn track_geometry(window: &Window, event: &WindowEvent) {
+    let geometry = window.state::<Geometry>();
+    match event {
+        WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+            let maximized = window.is_maximized().unwrap_or(false);
+            let scale = window.scale_factor().unwrap_or(1.0);
+            if let Ok(mut g) = geometry.0.lock() {
+                g.maximized = maximized;
+                if !maximized {
+                    g.normal = Some((size.width as f64 / scale, size.height as f64 / scale));
+                }
+            }
+        }
+        WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => {
+            let state = geometry.0.lock().map(|g| *g).unwrap_or_default();
+            if let (Some((width, height)), Some(path)) =
+                (state.normal, geometry_file(window.app_handle()))
+            {
+                let text = format!(
+                    "{} {}{}\n",
+                    width.round(),
+                    height.round(),
+                    if state.maximized { " max" } else { "" }
+                );
+                let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")));
+                let _ = std::fs::write(path, text);
+            }
+        }
+        _ => {}
+    }
+}
+
 pub fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let window = app
         .get_webview_window("main")
         .ok_or("Missing main window")?;
+    // The window starts hidden so the remembered size applies before it is seen.
+    restore_geometry(&window);
+    window.show()?;
     let parent = window.gtk_window()?;
     let state = app.state::<Launch>();
     if let Some(listener) = state.listener.lock().ok().and_then(|mut l| l.take()) {
@@ -323,6 +392,16 @@ fn serve(listener: UnixListener, app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn geometry_round_trips_and_rejects_nonsense() {
+        assert_eq!(parse_geometry("1300 900\n"), Some((1300.0, 900.0, false)));
+        assert_eq!(
+            parse_geometry("1300 900 max\n"),
+            Some((1300.0, 900.0, true))
+        );
+        assert_eq!(parse_geometry("0 900"), None);
+        assert_eq!(parse_geometry("wide"), None);
+    }
     #[test]
     fn parses_merge_tool_arguments() {
         let os = |v: &[&str]| v.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();

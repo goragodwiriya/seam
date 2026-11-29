@@ -739,6 +739,25 @@ impl FolderDiff {
         }
         ids
     }
+    /// The next (or previous) file after `path`, in tree order, that differs, has one of
+    /// `statuses` and can open as a file pair. Collapsed folders and name filters are ignored.
+    pub fn neighbour(&self, path: &str, forward: bool, statuses: &[Status]) -> Option<String> {
+        let at = self.entries.iter().position(|e| e.path == path)?;
+        let differs = |e: &&Entry| {
+            e.can_open
+                && statuses.contains(&e.status)
+                && matches!(
+                    e.status,
+                    Status::Modified | Status::LeftOnly | Status::RightOnly
+                )
+        };
+        let found = if forward {
+            self.entries[at + 1..].iter().find(differs)
+        } else {
+            self.entries[..at].iter().rev().find(differs)
+        };
+        found.map(|e| e.path.clone())
+    }
     /// Rows `[start, start + count)` of the visible tree. Collapsed folders are
     /// given by path so the state survives a rescan.
     pub fn listing(
@@ -826,6 +845,43 @@ mod tests {
             ["src", "src/keep", "src/keep/left"]
         );
         assert!(Exclusions::compile(&["[".into()]).is_err());
+    }
+    #[test]
+    fn neighbour_skips_matching_files_and_folders() {
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        let b = root.path().join("b");
+        for dir in [&a, &b] {
+            fs::create_dir_all(dir.join("sub")).unwrap();
+            fs::write(dir.join("same.txt"), b"same").unwrap();
+        }
+        fs::write(a.join("1.txt"), b"one").unwrap();
+        fs::write(b.join("1.txt"), b"uno").unwrap();
+        fs::write(a.join("sub/2.txt"), b"left only").unwrap();
+        fs::write(b.join("sub/3.txt"), b"right only").unwrap();
+        let none = Exclusions::compile(&[]).unwrap();
+        let diff =
+            FolderDiff::scan(&a, &b, &none, &FolderOptions::default(), || false, &|_| {}).unwrap();
+        let order: Vec<_> = diff.entries.iter().map(|e| e.path.as_str()).collect();
+        let first = order.iter().position(|p| *p == "1.txt").unwrap();
+        let all = [
+            Status::Same,
+            Status::Modified,
+            Status::LeftOnly,
+            Status::RightOnly,
+        ];
+        let next = diff.neighbour("1.txt", true, &all).unwrap();
+        assert!(next.starts_with("sub/"));
+        let last = diff.neighbour(&next, true, &all).unwrap();
+        assert!(last.starts_with("sub/") && last != next);
+        assert_eq!(diff.neighbour(&last, true, &all), None);
+        assert_eq!(
+            diff.neighbour(&next, false, &all).as_deref(),
+            Some(order[first])
+        );
+        assert_eq!(diff.neighbour("missing", true, &all), None);
+        // Hidden statuses are skipped.
+        assert_eq!(diff.neighbour("1.txt", true, &[Status::Modified]), None);
     }
     #[test]
     fn nested_binary_links_conflicts_and_empty_folders() {

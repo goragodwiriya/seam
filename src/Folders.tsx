@@ -49,6 +49,8 @@ export interface FolderHandle {
   search: () => void;
   /** One-way sync: make the other side match `from`. */
   sync: (from: Side) => void;
+  /** The differing file before or after `path`, as a pair to open. */
+  neighbour: (path: string, forward: boolean) => Promise<{ path: string; pair: Paths } | undefined>;
 }
 /** Rows have a fixed height so the full list can be virtualised. */
 const ROW = 30;
@@ -99,7 +101,11 @@ function SideCells({
   const item = entry[side];
   if (!item)
     return (
-      <td className="missing" colSpan={3} aria-label={"Absent on " + side}>
+      <td
+        className={"missing" + (side === "right" ? " side-start" : "")}
+        colSpan={3}
+        aria-label={"Absent on " + side}
+      >
         —
       </td>
     );
@@ -115,7 +121,7 @@ function SideCells({
   );
   return (
     <>
-      <td className="tree-cell">
+      <td className={"tree-cell" + (side === "right" ? " side-start" : "")}>
         <div style={{ paddingLeft: Math.min(parts.length - 1, 6) * 11 }}>
           {isFolder && entry.expandable ? (
             <button
@@ -185,7 +191,8 @@ export default function Folders({
   statuses: FolderStatus[];
   exclusions: string[];
   memory: FolderMemory;
-  onOpen: (pair: Paths, files: boolean) => void;
+  /** Opens a file pair; `path` is relative to the compared folders. */
+  onOpen: (pair: Paths, files: boolean, path: string) => void;
   handle: React.MutableRefObject<FolderHandle | undefined>;
   /** Selection size and status text for the window's menus and status bar. */
   onStatus: (selected: number, text: string) => void;
@@ -287,9 +294,12 @@ export default function Folders({
     memory.collapsed = next;
     setCollapsedState(next);
   }
-  function open(path: string) {
+  const pairOf = (path: string) => {
     const join = (base: string) => base.replace(/\/$/, "") + "/" + path;
-    onOpen({ left: join(paths.left), right: join(paths.right) }, true);
+    return { left: join(paths.left), right: join(paths.right) };
+  };
+  function open(path: string) {
+    onOpen(pairOf(path), true, path);
   }
   const picked = (e: FolderEntry): Picked => ({ left: !!e.left, right: !!e.right });
   /** Rows [a, b], from the cache when loaded, otherwise fetched. */
@@ -544,6 +554,12 @@ export default function Folders({
       openFilter();
     },
     sync: (from) => void planSync(from, false),
+    neighbour: async (path, forward) => {
+      const next = await api
+        .folderNeighbour(summary.session, path, forward, statuses)
+        .catch(() => null);
+      return next === null ? undefined : { path: next, pair: pairOf(next) };
+    },
   };
   useEffect(() => {
     onStatus(
@@ -616,7 +632,7 @@ export default function Folders({
     if (!entry) {
       rows.push(
         <tr key={"pending-" + index} className="tree-row pending">
-          <td colSpan={8} />
+          <td colSpan={7} />
         </tr>,
       );
       continue;
@@ -632,6 +648,13 @@ export default function Folders({
       <tr
         key={entry.path}
         className={"tree-row " + entry.status + (isSelected ? " selected" : "")}
+        title={
+          entry.status === "same" && entry.detail
+            ? t("Equivalent") + " · " + tDetail(entry.detail)
+            : entry.detail
+              ? tDetail(entry.detail)
+              : statusNames[entry.status]
+        }
         aria-selected={isSelected}
         data-path={entry.path}
         onClick={(e) => {
@@ -657,20 +680,6 @@ export default function Folders({
           />
         </td>
         <SideCells {...props} side="left" />
-        <td
-          className="tree-divider"
-          title={entry.detail ? tDetail(entry.detail) : statusNames[entry.status]}
-        >
-          <span
-            className={
-              "entry-status " +
-              entry.status +
-              (entry.status === "same" && entry.detail ? " equivalent" : "")
-            }
-          >
-            {entry.status === "same" && entry.detail ? t("Equivalent") : statusNames[entry.status]}
-          </span>
-        </td>
         <SideCells {...props} side="right" />
       </tr>,
     );
@@ -794,7 +803,6 @@ export default function Folders({
             <col className="name-col" />
             <col className="size-col" />
             <col className="date-col" />
-            <col className="status-col" />
             <col className="name-col" />
             <col className="size-col" />
             <col className="date-col" />
@@ -812,17 +820,18 @@ export default function Folders({
               <th colSpan={3} scope="colgroup" title={paths.left}>
                 {sideName.left} · {paths.left.split("/").filter(Boolean).pop() || "/"}
               </th>
-              <th className="tree-divider" rowSpan={2}>
-                {t("Status")}
-              </th>
-              <th colSpan={3} scope="colgroup" title={paths.right}>
+              <th colSpan={3} scope="colgroup" title={paths.right} className="side-start">
                 {sideName.right} · {paths.right.split("/").filter(Boolean).pop() || "/"}
               </th>
             </tr>
             <tr>
               {["Original", "Modified"].flatMap((side) =>
                 ["Name", "Size", "Last modified"].map((label) => (
-                  <th key={side + label} scope="col">
+                  <th
+                    key={side + label}
+                    scope="col"
+                    className={side === "Modified" && label === "Name" ? "side-start" : undefined}
+                  >
                     {t(label)}
                   </th>
                 )),
@@ -832,13 +841,13 @@ export default function Folders({
           <tbody>
             {first > 0 && (
               <tr className="spacer" aria-hidden="true">
-                <td colSpan={8} style={{ height: first * ROW }} />
+                <td colSpan={7} style={{ height: first * ROW }} />
               </tr>
             )}
             {rows}
             {last < total && (
               <tr className="spacer" aria-hidden="true">
-                <td colSpan={8} style={{ height: (total - last) * ROW }} />
+                <td colSpan={7} style={{ height: (total - last) * ROW }} />
               </tr>
             )}
           </tbody>

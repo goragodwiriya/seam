@@ -285,6 +285,18 @@ export default function Merge3(props: {
     ed.revealLineInCenter(n, monaco.editor.ScrollType.Smooth);
     ed.focus();
   };
+  /** On opening: the first conflict, or the first change when nothing conflicts. */
+  const revealFirst = () => {
+    const ed = editors.current.middle;
+    const all = [...blocks.current.left, ...blocks.current.right];
+    const conflicts = all.filter((c) => c.conflict);
+    const pick = conflicts.length ? conflicts : all;
+    if (!ed || !pick.length) return;
+    const first = Math.min(...pick.map((c) => c.left[0]));
+    const n = Math.max(1, Math.min(first, ed.getModel()!.getLineCount()));
+    ed.setPosition({ lineNumber: n, column: 1 });
+    ed.revealLineInCenterIfOutsideViewport(n, monaco.editor.ScrollType.Immediate);
+  };
   const save = async () => {
     const ed = editors.current.middle;
     if (!ed) return;
@@ -400,6 +412,7 @@ export default function Merge3(props: {
         setReady(true);
         recompute();
         if (current.current.autoMerge) mergeAll();
+        revealFirst();
         editors.current.middle?.focus();
       })
       .catch((e) => alive && setError(String(e)));

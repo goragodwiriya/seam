@@ -98,6 +98,7 @@ export const th: Record<string, string> = {
   "Discard and reload": "ทิ้งแล้วโหลดใหม่",
   "Discard unsaved edits in {sides} and reload from disk?":
     "ทิ้งการแก้ไขที่ยังไม่บันทึกใน{sides} แล้วโหลดจากดิสก์ใหม่?",
+  "Don't save": "ไม่บันทึก",
   "Drop a pair here, or choose the {which}.": "ลากคู่มาวางที่นี่ หรือเลือก{which}",
   "Edit": "แก้ไข",
   "Edit (side by side)": "แก้ไข (วางคู่กัน)",
@@ -198,6 +199,11 @@ export const th: Record<string, string> = {
   "No differences": "ไม่มีความต่าง",
   "No entries match the selected statuses": "ไม่มีรายการตรงกับสถานะที่เลือก",
   "No file on the {side} side.": "ไม่มีไฟล์ฝั่ง{side}",
+  "No more files with differences after this one in the folder comparison.":
+    "ไม่มีไฟล์ที่ต่างกันถัดจากไฟล์นี้แล้วในการเปรียบเทียบโฟลเดอร์",
+  "No more files with differences before this one in the folder comparison.":
+    "ไม่มีไฟล์ที่ต่างกันก่อนหน้าไฟล์นี้แล้วในการเปรียบเทียบโฟลเดอร์",
+  "Not now": "ไว้ทีหลัง",
   "OK": "ตกลง",
   "OS metadata": "ไฟล์ข้อมูลของระบบ",
   "Only valid UTF-8 text can be edited": "แก้ไขได้เฉพาะข้อความ UTF-8 ที่ถูกต้อง",
@@ -256,7 +262,16 @@ export const th: Record<string, string> = {
   "Remote branches": "Branch บน remote",
   "Remove rule": "ลบกฎ",
   "Remove this block from the result (Ctrl)": "ลบบล็อกนี้ออกจากผลรวม (Ctrl)",
+  "Replace all differences in {side}": "แทนที่ความต่างทั้งหมดใน{side}",
+  "Replace all in Modified": "แทนที่ทั้งหมดในฉบับแก้ไข",
+  "Replace all in Original": "แทนที่ทั้งหมดในต้นฉบับ",
+  "Replace Modified block, then next": "แทนที่บล็อกในฉบับแก้ไข แล้วไปถัดไป",
+  "Replace Original block, then next": "แทนที่บล็อกในต้นฉบับ แล้วไปถัดไป",
   "Replace the {side} block with this one (Alt+{key})": "แทนบล็อกใน{side}ด้วยบล็อกนี้ (Alt+{key})",
+  "Replace the {side} block, then go to the next difference":
+    "แทนที่บล็อกใน{side} แล้วไปยังจุดต่างถัดไป",
+  "Replace the {side} block, then go to the previous difference":
+    "แทนที่บล็อกใน{side} แล้วไปยังจุดต่างก่อนหน้า",
   "Replace…": "แทนที่…",
   "Repository {root} · on {branch}. The revision opens on the left as a read-only copy.":
     "Repository {root} · อยู่ที่ {branch} ฉบับจาก revision จะเปิดทางซ้ายเป็นสำเนาอ่านอย่างเดียว",
@@ -276,6 +291,8 @@ export const th: Record<string, string> = {
   "Save result (Ctrl+S)": "บันทึกผลรวม (Ctrl+S)",
   "Save result to": "บันทึกผลรวมไปที่",
   "Save the {side} file (Ctrl+S)": "บันทึกไฟล์{side} (Ctrl+S)",
+  "Save {sides} before opening the next file?": "บันทึก{sides}ก่อนเปิดไฟล์ถัดไปหรือไม่",
+  "Save {sides}?": "บันทึก{sides}หรือไม่",
   "Saves to {path}": "บันทึกไปที่ {path}",
   "Search": "ค้นหา",
   "Search in": "ค้นหาใน",
@@ -329,6 +346,8 @@ export const th: Record<string, string> = {
     "ไฟล์{side}ถูกลบออกจากดิสก์ การบันทึกจะสร้างไฟล์ขึ้นใหม่",
   "Theme": "ธีม",
   "This file does not exist yet. Saving creates it.": "ยังไม่มีไฟล์นี้ การบันทึกจะสร้างไฟล์ให้",
+  "This was the first difference.": "นี่คือจุดต่างแรกแล้ว",
+  "This was the last difference.": "นี่คือจุดต่างสุดท้ายแล้ว",
   "Three-way merge": "รวม 3 ทาง (3-way merge)",
   "Three-way merge unavailable: {error}": "เปิดการรวม 3 ทางไม่ได้: {error}",
   "Three-way merge…": "รวม 3 ทาง…",

@@ -647,20 +647,6 @@ footer {
   background: var(--bar);
   color: var(--muted);
 }
-.entry-status {
-  white-space: nowrap;
-}
-.entry-status.modified,
-.entry-status.typeChanged {
-  color: var(--accent);
-}
-.entry-status.rightOnly {
-  color: var(--green);
-}
-.entry-status.leftOnly,
-.entry-status.error {
-  color: var(--red);
-}
 .folder-results input {
   accent-color: var(--accent);
 }
@@ -673,9 +659,6 @@ footer {
 }
 .paired-tree .date-col {
   width: 13%;
-}
-.paired-tree .status-col {
-  width: 11%;
 }
 .folder-list .paired-tree thead {
   position: sticky;
@@ -697,11 +680,9 @@ footer {
 .folder-list .paired-tree thead tr:first-child th {
   color: var(--text);
 }
-.tree-divider {
-  border-inline: 1px solid var(--border);
-  text-align: center !important;
-  background: var(--bar);
-  overflow-wrap: anywhere;
+/* The Modified half starts with a rule; colours already tell the status. */
+.paired-tree .side-start {
+  border-left: 1px solid var(--border);
 }
 .tree-cell > div,
 .tree-name {
@@ -740,7 +721,7 @@ footer {
 .file-link:hover span {
   text-decoration: underline;
 }
-.tree-row:hover td:not(.tree-divider) {
+.tree-row:hover td {
   background: var(--hover);
 }
 .tree-date,
@@ -757,10 +738,6 @@ footer {
 }
 .tree-row.rightOnly .tree-name {
   color: var(--green);
-}
-.paired-tree .entry-status {
-  white-space: normal;
-  font-size: 11px;
 }
 .missing {
   color: var(--muted);
@@ -1085,8 +1062,23 @@ main.compact .heading {
 main.compact .file-card {
   padding: 6px 8px;
 }
+/* Each path sits over its own pane: the editors have a 64px link column between them,
+   the folder list a 30px checkbox column before them. */
 main.compact .file-pair {
-  margin-right: 260px;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+  gap: 0;
+}
+main.compact .file-pair.folders {
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr);
+}
+main.compact .file-pair .file-card.left {
+  grid-column: 1;
+}
+main.compact .file-pair .file-card.right {
+  grid-column: 3;
+}
+main.compact .file-pair.folders .file-card.left {
+  grid-column: 2;
 }
 main.compact .actions {
   margin: 2px 0;
@@ -1207,9 +1199,6 @@ main.compact .actions {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.folder-list .paired-tree .entry-status {
-  white-space: nowrap;
 }
 .folder-list tr.spacer td {
   padding: 0;
@@ -1597,9 +1586,6 @@ main.compact .actions {
 .status-warning {
   color: var(--red);
   font-weight: 600;
-}
-.entry-status.equivalent {
-  color: var(--green);
 }
 .folder-filter .mode button {
   padding: 2px 9px;
