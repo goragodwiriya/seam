@@ -213,6 +213,19 @@ export default function MergeEditor(props: Props) {
       ? left.getModel()!.getVersionId() + ":" + right.getModel()!.getVersionId()
       : "";
   };
+  /** Puts the cursor on a block and scrolls it into view: centred when navigating, at once on opening. */
+  const reveal = (i: number, side: Side, navigating: boolean) => {
+    const ed = editors.current[side];
+    const chunk = chunks.current[i];
+    if (!ed || !chunk) return;
+    const line = Math.min(chunk[side][0], ed.getModel()!.getLineCount());
+    ed.setPosition({ lineNumber: line, column: 1 });
+    if (navigating) ed.revealLineInCenter(line, monaco.editor.ScrollType.Smooth);
+    else ed.revealLineInCenterIfOutsideViewport(line, monaco.editor.ScrollType.Immediate);
+    setSelected(i);
+  };
+  /** The first result after the files open scrolls to the first difference. */
+  const opening = useRef(true);
   const apply = useCallback(
     (result: DiffResult, key: string) => {
       chunks.current = result.chunks;
@@ -231,6 +244,10 @@ export default function MergeEditor(props: Props) {
         deletions: result.chunks.reduce((n, c) => n + c.left[1] - c.left[0], 0),
       });
       decorate();
+      if (opening.current) {
+        opening.current = false;
+        reveal(0, focused.current, false);
+      }
       draw();
     },
     [decorate, draw],
@@ -548,12 +565,8 @@ export default function MergeEditor(props: Props) {
       for (let k = list.length - 1; k >= 0 && i < 0; k--)
         if (Math.max(list[k][side][1] - 1, list[k][side][0]) < line) i = k;
     if (i < 0) i = forward ? 0 : list.length - 1;
-    const target = list[i][side][0];
-    const clamped = Math.min(target, ed.getModel()!.getLineCount());
-    ed.setPosition({ lineNumber: clamped, column: 1 });
-    ed.revealLineInCenter(clamped, monaco.editor.ScrollType.Smooth);
+    reveal(i, side, true);
     ed.focus();
-    setSelected(i);
   }, []);
   const push = useCallback((to: Side, how: Mode) => {
     const from = other(to);

@@ -55,13 +55,6 @@ export default function Workspace({
     },
     [summary],
   );
-  useEffect(() => {
-    void load(0, true, 0);
-    return () => {
-      latest.current++;
-      nav.current++;
-    };
-  }, [load]);
   const go = useCallback(
     (target: number, byteOffset = 0) => {
       target = Math.min(Math.max(0, summary.rows - 1), Math.max(0, target));
@@ -92,6 +85,15 @@ export default function Workspace({
     },
     [go, summary],
   );
+  // Open on the first difference, or at the top when the files match.
+  useEffect(() => {
+    if (summary.changes) void jump(true);
+    else void load(0, true, 0);
+    return () => {
+      latest.current++;
+      nav.current++;
+    };
+  }, [load, jump]);
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (!active) return;
