@@ -34,6 +34,20 @@ fn stamp(path: &Path) -> Result<String, String> {
         .to_string())
 }
 
+/// Up to `limit` bytes from the start of a file, for previews.
+pub fn read_bytes(path: &str, limit: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let file = fs::File::open(path).map_err(|e| format!("{path}: {e}"))?;
+    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
+        return Err("Choose a regular file".into());
+    }
+    let mut out = Vec::new();
+    file.take(limit)
+        .read_to_end(&mut out)
+        .map_err(|e| format!("{path}: {e}"))?;
+    Ok(out)
+}
+
 /// The current modification stamp, or an empty string when the file is missing.
 /// Cheap enough to poll: one stat call, no reading.
 pub fn file_stamp(path: &str) -> Result<String, String> {

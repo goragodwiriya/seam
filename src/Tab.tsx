@@ -28,12 +28,13 @@ import {
   type Side,
 } from "./protocol";
 import Workspace from "./Workspace";
-import Folders, { freshMemory } from "./Folders";
-import type { MergeStats } from "./MergeEditor";
+import Folders, { freshMemory, type FolderHandle } from "./Folders";
+import type { MergeHandle, MergeStats } from "./MergeEditor";
 import { bytes, empty, native, save, saved, sideName } from "./util";
 
 const MergeEditor = lazy(() => import("./MergeEditor"));
-type View = "edit" | "split" | "inline";
+const Preview = lazy(() => import("./Preview"));
+export type View = "edit" | "split" | "inline" | "preview";
 const sides = ["left", "right"] as const;
 /** Folder tabs rescan silently on focus only when the last scan was this quick. */
 const QUICK_SCAN_MS = 1500;
@@ -47,6 +48,24 @@ export interface TabInfo {
   paths: Paths;
   dirty: boolean;
   folder: boolean;
+  /** What the tab shows, for enabling menu items. */
+  kind: "empty" | "file" | "folder";
+  view: View;
+  editing: boolean;
+  selected: number;
+  showPaths: boolean;
+}
+/** Commands the window menus run on the visible tab. */
+export interface TabCommands {
+  merge: () => MergeHandle | undefined;
+  folder: () => FolderHandle | undefined;
+  setView: (view: View) => void;
+  toggleOptions: () => void;
+  togglePaths: () => void;
+  swap: () => void;
+  refresh: () => void;
+  /** Next or previous difference in the read-only views. */
+  nav: (forward: boolean) => void;
 }
 interface Props {
   id: number;
@@ -61,6 +80,7 @@ interface Props {
   onRemember: (pair: Paths) => void;
   /** Opens a pair in another tab; `files` allows one side to be missing. */
   onOpen: (pair: Paths, files: boolean) => void;
+  commands: React.MutableRefObject<Record<number, TabCommands>>;
 }
 
 export default function Tab(props: Props) {
@@ -75,6 +95,12 @@ export default function Tab(props: Props) {
     const v = saved<string>("view", "edit");
     return v === "split" || v === "inline" ? v : "edit";
   });
+  const [showPaths, setShowPaths] = useState(false);
+  /** The pair cannot be read as text: show the preview instead. */
+  const [binary, setBinary] = useState(false);
+  const [folderStatus, setFolderStatus] = useState({ selected: 0, text: "" });
+  const mergeHandle = useRef<MergeHandle>();
+  const folderHandle = useRef<FolderHandle>();
   const inline = view === "inline";
   const [mergePair, setMergePair] = useState<Paths>();
   const [mergeStats, setMergeStats] = useState<MergeStats>();
@@ -126,7 +152,7 @@ export default function Tab(props: Props) {
       setRetry((n) => n + 1);
     }
     setView(next);
-    save("view", next);
+    if (next !== "preview") save("view", next);
   }
   function accept(pair: Paths, files = false) {
     void discardOk().then((ok) => {
@@ -134,7 +160,8 @@ export default function Tab(props: Props) {
       input.current = pair;
       folderMemory.current = freshMemory();
       setFilePair(files);
-      if (files) setView("edit");
+      setBinary(false);
+      if (files && view !== "preview") setView("edit");
       setPaths(pair);
       setDraft(pair);
       setMenu(false);
@@ -163,8 +190,17 @@ export default function Tab(props: Props) {
     else assign(r.side, r.path);
   }, [props.request?.seq]);
   useEffect(() => {
-    props.onInfo(id, { paths, dirty, folder: folderMode });
-  }, [paths, dirty, folderMode]);
+    props.onInfo(id, {
+      paths,
+      dirty,
+      folder: folderMode,
+      kind: folders ? "folder" : fileLoaded ? "file" : "empty",
+      view: previewing ? "preview" : view,
+      editing,
+      selected: folderStatus.selected,
+      showPaths,
+    });
+  });
   useEffect(() => {
     if (props.exclusionsVersion && folders) setRetry((n) => n + 1);
   }, [props.exclusionsVersion]);
@@ -265,7 +301,10 @@ export default function Tab(props: Props) {
         current.current.onRemember(paths);
       })
       .catch((e) => {
-        if (seq === revision.current) setError(String(e));
+        if (seq !== revision.current) return;
+        // Images and other binary files open in the preview instead.
+        if (/binary file/i.test(String(e))) setBinary(true);
+        else setError(String(e));
       })
       .finally(() => {
         if (seq === revision.current) {
@@ -278,13 +317,25 @@ export default function Tab(props: Props) {
     };
   }, [paths, options, retry]);
 
-  const editing =
-    view === "edit" &&
-    !!mergePair &&
-    mergePair.left === paths.left &&
-    mergePair.right === paths.right;
+  const pairReady =
+    !!mergePair && mergePair.left === paths.left && mergePair.right === paths.right;
+  const previewing = !!paths.left && !!paths.right && !folders && (binary || (view === "preview" && pairReady));
+  const editing = !previewing && view === "edit" && pairReady;
+  const fileLoaded = !!summary || editing || previewing;
+  const loaded = fileLoaded || !!folders;
   const stats = editing ? mergeStats : summary;
-  const shownError = editing ? "" : error;
+  const shownError = editing || previewing ? "" : error;
+  props.commands.current[id] = {
+    merge: () => (editing ? mergeHandle.current : undefined),
+    folder: () => (folders ? folderHandle.current : undefined),
+    setView: chooseView,
+    toggleOptions: () => setMenu((m) => !m),
+    togglePaths: () => setShowPaths((v) => !v),
+    swap: () => accept({ left: paths.right, right: paths.left }, filePair),
+    refresh: () => (folders ? quietRefresh() : setRetry((n) => n + 1)),
+    nav: (forward) =>
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "F7", shiftKey: !forward })),
+  };
   const optionCount =
     Number(options.ignoreCase) +
     Number(options.ignoreCr) +
@@ -295,187 +346,189 @@ export default function Tab(props: Props) {
 
   return (
     <div className="tab-page" hidden={!active}>
-      <main className={summary || editing || folders ? "compact" : undefined}>
-        <div className="heading">
-          <div>
-            <h1>{folderMode ? "Folder comparison" : "File comparison"}</h1>
-            <p>
-              {folderMode
-                ? "Compare folder contents by relative path."
-                : "Compare two local files, line by line."}
-            </p>
-          </div>
-          {!folderMode && (
-            <div className="mode" aria-label="Comparison layout">
-              <button
-                aria-pressed={view === "edit"}
-                onClick={() => chooseView("edit")}
-                title="Editable side-by-side comparison with block copy"
-              >
-                <PencilLine />
-                Edit
-              </button>
-              <button
-                aria-pressed={view === "split"}
-                onClick={() => chooseView("split")}
-                title="Read-only windowed view (any file size)"
-              >
-                <Columns2 />
-                Split
-              </button>
-              <button aria-pressed={inline} onClick={() => chooseView("inline")}>
-                <List />
-                Inline
-              </button>
+      <main className={loaded ? "compact" : undefined}>
+        {!loaded && (
+          <div className="heading">
+            <div>
+              <h1>{folderMode ? "Folder comparison" : "File comparison"}</h1>
+              <p>
+                {folderMode
+                  ? "Compare folder contents by relative path."
+                  : "Compare two local files, line by line."}
+              </p>
             </div>
-          )}
-        </div>
-        <div className="file-pair">
-          {sides.map((side) => {
-            const Icon = side === "left" ? FileMinus2 : FilePlus2;
-            const info = summary?.[side];
-            return (
-              <section
-                className={
-                  "file-card " +
-                  side +
-                  (active && props.hover === side ? " drag" : "")
-                }
-                key={side}
-              >
-                <div className="file-label">
-                  <span className="side-icon">
-                    <Icon size={16} />
-                  </span>
-                  <h2>
-                    {sideName[side]} {noun}
-                  </h2>
-                  {info && (
-                    <span className="file-meta">
-                      {bytes(info.bytes)} · {info.lines.toLocaleString()} lines
-                    </span>
-                  )}
-                </div>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    accept({ ...draft });
-                  }}
+            {!folderMode && (
+              <div className="mode" aria-label="Comparison layout">
+                <button
+                  aria-pressed={view === "edit"}
+                  onClick={() => chooseView("edit")}
+                  title="Editable side-by-side comparison with block copy"
                 >
-                  <input
-                    aria-label={sideName[side] + " " + noun + " path"}
-                    value={draft[side]}
-                    placeholder={"Enter " + noun + " path…"}
-                    spellCheck={false}
-                    onChange={(e) =>
-                      setDraft({ ...draft, [side]: e.target.value })
-                    }
-                  />
-                  {draft[side] !== paths[side] && (
-                    <button
-                      type="submit"
-                      className="square"
-                      title="Apply paths"
-                      aria-label="Apply paths"
-                    >
-                      <Check />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="browse"
-                    onClick={() => void browse(side)}
-                  >
-                    <FolderOpen />
-                    Browse
-                  </button>
-                </form>
-              </section>
-            );
-          })}
-        </div>
-        <div className="actions">
-          <button
-            disabled={!paths.left && !paths.right}
-            onClick={() =>
-              accept({ left: paths.right, right: paths.left }, filePair)
-            }
-          >
-            <ArrowLeftRight />
-            Swap sides
-          </button>
-          {!folderMode && (
-            <div className="pop-anchor" data-popover>
-              <button aria-expanded={menu} onClick={() => setMenu(!menu)}>
-                <Settings2 />
-                Diff options
-                {optionCount > 0 && (
-                  <span className="count">{optionCount}</span>
-                )}
-                <ChevronDown size={13} />
-              </button>
-              {menu && (
-                <div className="popover options">
-                  <h3>Diff options</h3>
-                  <label>
-                    Whitespace
-                    <select
-                      value={options.whitespace}
-                      onChange={(e) =>
-                        setOptions({
-                          ...options,
-                          whitespace: e.target
-                            .value as DiffOptions["whitespace"],
-                        })
-                      }
-                    >
-                      <option value="exact">Compare exactly</option>
-                      <option value="trim">Trim line edges</option>
-                      <option value="ignore">Ignore all whitespace</option>
-                    </select>
-                  </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={options.ignoreCase}
-                      onChange={(e) =>
-                        setOptions({ ...options, ignoreCase: e.target.checked })
-                      }
-                    />
-                    Ignore case
-                  </label>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={options.ignoreCr}
-                      onChange={(e) =>
-                        setOptions({ ...options, ignoreCr: e.target.checked })
-                      }
-                    />
-                    Ignore carriage returns
-                  </label>
+                  <PencilLine />
+                  Edit
+                </button>
+                <button
+                  aria-pressed={view === "split"}
+                  onClick={() => chooseView("split")}
+                  title="Read-only windowed view (any file size)"
+                >
+                  <Columns2 />
+                  Split
+                </button>
+                <button aria-pressed={inline} onClick={() => chooseView("inline")}>
+                  <List />
+                  Inline
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {(!loaded || showPaths) && (
+          <div className="file-pair">
+            {sides.map((side) => {
+              const Icon = side === "left" ? FileMinus2 : FilePlus2;
+              const info = summary?.[side];
+              return (
+                <section
+                  className={
+                    "file-card " +
+                    side +
+                    (active && props.hover === side ? " drag" : "")
+                  }
+                  key={side}
+                >
+                  <div className="file-label">
+                    <span className="side-icon">
+                      <Icon size={16} />
+                    </span>
+                    <h2>
+                      {sideName[side]} {noun}
+                    </h2>
+                    {info && (
+                      <span className="file-meta">
+                        {bytes(info.bytes)} · {info.lines.toLocaleString()} lines
+                      </span>
+                    )}
+                  </div>
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      setOptions({ ...options, excludeRegex: filter });
-                      setMenu(false);
+                      accept({ ...draft });
                     }}
                   >
-                    <label>
-                      Exclude lines matching regex
-                      <input
-                        placeholder="e.g. ^# Generated"
-                        value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
-                      />
-                    </label>
-                    <button className="filled">Apply filter</button>
+                    <input
+                      aria-label={sideName[side] + " " + noun + " path"}
+                      value={draft[side]}
+                      placeholder={"Enter " + noun + " path…"}
+                      spellCheck={false}
+                      onChange={(e) =>
+                        setDraft({ ...draft, [side]: e.target.value })
+                      }
+                    />
+                    {draft[side] !== paths[side] && (
+                      <button
+                        type="submit"
+                        className="square"
+                        title="Apply paths"
+                        aria-label="Apply paths"
+                      >
+                        <Check />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="browse"
+                      onClick={() => void browse(side)}
+                    >
+                      <FolderOpen />
+                      Browse
+                    </button>
                   </form>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+        {!loaded && (
+          <div className="actions">
+            <button
+              disabled={!paths.left && !paths.right}
+              onClick={() =>
+                accept({ left: paths.right, right: paths.left }, filePair)
+              }
+            >
+              <ArrowLeftRight />
+              Swap sides
+            </button>
+            {!folderMode && (
+              <button aria-expanded={menu} data-popover onClick={() => setMenu(!menu)}>
+                <Settings2 />
+                Diff options
+                {optionCount > 0 && <span className="count">{optionCount}</span>}
+                <ChevronDown size={13} />
+              </button>
+            )}
+          </div>
+        )}
+        {menu && (
+          <div className="popover options floating" data-popover>
+            <h3>Diff options</h3>
+            <label>
+              Whitespace
+              <select
+                value={options.whitespace}
+                onChange={(e) =>
+                  setOptions({
+                    ...options,
+                    whitespace: e.target
+                      .value as DiffOptions["whitespace"],
+                  })
+                }
+              >
+                <option value="exact">Compare exactly</option>
+                <option value="trim">Trim line edges</option>
+                <option value="ignore">Ignore all whitespace</option>
+              </select>
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={options.ignoreCase}
+                onChange={(e) =>
+                  setOptions({ ...options, ignoreCase: e.target.checked })
+                }
+              />
+              Ignore case
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={options.ignoreCr}
+                onChange={(e) =>
+                  setOptions({ ...options, ignoreCr: e.target.checked })
+                }
+              />
+              Ignore carriage returns
+            </label>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setOptions({ ...options, excludeRegex: filter });
+                setMenu(false);
+              }}
+            >
+              <label>
+                Exclude lines matching regex
+                <input
+                  placeholder="e.g. ^# Generated"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+              </label>
+              <button className="filled">Apply filter</button>
+            </form>
+          </div>
+        )}
         {!folderMode && optionCount > 0 && (
           <div className="filter-note">
             <Settings2 size={14} />
@@ -483,7 +536,11 @@ export default function Tab(props: Props) {
           </div>
         )}
         <div className="viewer">
-          {editing ? (
+          {previewing ? (
+            <Suspense fallback={<div className="center-message">Opening preview…</div>}>
+              <Preview key={paths.left + "\0" + paths.right} paths={paths} />
+            </Suspense>
+          ) : editing ? (
             <Suspense
               fallback={<div className="center-message">Opening editor…</div>}
             >
@@ -496,7 +553,8 @@ export default function Tab(props: Props) {
                 onStats={setMergeStats}
                 onDirty={markDirty}
                 onSaved={() => (savedSince.current = true)}
-                onFallback={() => chooseView("split")}
+                onFallback={(isBinary) => (isBinary ? setBinary(true) : chooseView("split"))}
+                handle={mergeHandle}
                 onCursor={cursorText}
               />
             </Suspense>
@@ -543,6 +601,8 @@ export default function Tab(props: Props) {
               refreshing={refreshing}
               onOpen={props.onOpen}
               refresh={quietRefresh}
+              handle={folderHandle}
+              onStatus={(selected, text) => setFolderStatus({ selected, text })}
             />
           ) : summary ? (
             <Workspace
@@ -587,11 +647,18 @@ export default function Tab(props: Props) {
             ? "Comparing"
             : shownError
               ? "Comparison error"
-              : comparison || editing
+              : comparison || editing || previewing
                 ? "Compared"
                 : "Ready"}
         </span>
-        {stats && (
+        {editing && mergeStats && (
+          <span>
+            {mergeStats.changes
+              ? mergeStats.changes.toLocaleString() + (mergeStats.changes === 1 ? " difference" : " differences")
+              : "No differences"}
+          </span>
+        )}
+        {stats && !previewing && (
           <span className="stats">
             <b>+{stats.additions.toLocaleString()}</b>
             <b>−{stats.deletions.toLocaleString()}</b>
@@ -606,10 +673,8 @@ export default function Tab(props: Props) {
         )}
         <span className="footer-right">
           {folders
-            ? folders.total.toLocaleString() +
-              " entries · " +
-              folders.errors +
-              " unreadable"
+            ? folderStatus.text +
+              (folders.errors ? " · " + folders.errors.toLocaleString() + " unreadable" : "")
             : cursor || "Local files"}
         </span>
       </footer>

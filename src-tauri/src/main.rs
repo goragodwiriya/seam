@@ -157,11 +157,12 @@ async fn folder_listing(
     count: usize,
     statuses: Vec<Status>,
     collapsed: Vec<String>,
+    query: Option<String>,
     state: State<'_, Sessions>,
 ) -> Result<Listing, String> {
     match state.get(session)? {
         Data::Folder(folder) => tauri::async_runtime::spawn_blocking(move || {
-            folder.listing(start, count, &statuses, &collapsed)
+            folder.listing(start, count, &statuses, &collapsed, query.as_deref().unwrap_or(""))
         })
         .await
         .map_err(|e| e.to_string()),
@@ -210,6 +211,14 @@ async fn read_text(path: String) -> Result<edit::TextFile, String> {
     tauri::async_runtime::spawn_blocking(move || edit::read_text(&path))
         .await
         .map_err(|e| e.to_string())?
+}
+/// Raw bytes for image and media previews (sent as binary, not JSON).
+#[tauri::command]
+async fn read_bytes(path: String, limit: u64) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || edit::read_bytes(&path, limit))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(tauri::ipc::Response::new)
 }
 #[tauri::command]
 async fn file_stamps(paths: Vec<String>) -> Result<Vec<String>, String> {
@@ -269,6 +278,9 @@ fn main() {
             read_text,
             save_text,
             file_stamps,
+            read_bytes,
+            desktop::choose_paths,
+            desktop::open_external,
             copy_entries,
             delete_entries,
             desktop::launch_paths,

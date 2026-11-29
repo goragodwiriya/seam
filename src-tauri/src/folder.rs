@@ -87,7 +87,7 @@ pub struct FolderDiff {
     excluded: usize,
     /// Visible entry ids for the last filter and collapse state, so scrolling
     /// through a large tree does not recompute visibility for every chunk.
-    visible: Mutex<Option<(Vec<Status>, Vec<String>, Vec<usize>)>>,
+    visible: Mutex<Option<(Vec<Status>, Vec<String>, String, Vec<usize>)>>,
 }
 
 /// Scan progress: `phase` is "scan" while listing entries and "compare" while
@@ -414,20 +414,25 @@ impl FolderDiff {
             excluded: self.excluded,
         }
     }
-    fn visible_ids(&self, statuses: &[Status], collapsed: &[String]) -> Vec<usize> {
+    fn visible_ids(&self, statuses: &[Status], collapsed: &[String], query: &str) -> Vec<usize> {
         if let Ok(cache) = self.visible.lock() {
-            if let Some((st, co, ids)) = cache.as_ref() {
-                if st == statuses && co == collapsed {
+            if let Some((st, co, q, ids)) = cache.as_ref() {
+                if st == statuses && co == collapsed && q == query {
                     return ids.clone();
                 }
             }
         }
         let closed: HashSet<&str> = collapsed.iter().map(String::as_str).collect();
         // Include the ancestors of a match so nested paths remain navigable across filters.
+        // A name query matches case-insensitively anywhere in the relative path.
+        let needle = query.to_lowercase();
         let mut visible: Vec<_> = self
             .entries
             .iter()
-            .map(|e| statuses.contains(&e.status))
+            .map(|e| {
+                statuses.contains(&e.status)
+                    && (needle.is_empty() || e.path.to_lowercase().contains(&needle))
+            })
             .collect();
         for e in self.entries.iter().rev() {
             if visible[e.id] {
@@ -448,7 +453,7 @@ impl FolderDiff {
             }
         }
         if let Ok(mut cache) = self.visible.lock() {
-            *cache = Some((statuses.to_vec(), collapsed.to_vec(), ids.clone()));
+            *cache = Some((statuses.to_vec(), collapsed.to_vec(), query.to_owned(), ids.clone()));
         }
         ids
     }
@@ -460,10 +465,11 @@ impl FolderDiff {
         count: usize,
         statuses: &[Status],
         collapsed: &[String],
+        query: &str,
     ) -> Listing {
         let mut collapsed = collapsed.to_vec();
         collapsed.sort();
-        let ids = self.visible_ids(statuses, &collapsed);
+        let ids = self.visible_ids(statuses, &collapsed, query.trim());
         let rows = ids
             .iter()
             .skip(start)
@@ -498,7 +504,7 @@ mod tests {
         assert_eq!(diff.summary(1).excluded, 2);
         assert_eq!(diff.entries.len(), 4);
         assert_eq!(diff.summary(1).differences, 3);
-        let page = diff.listing(0, 100, &[Status::LeftOnly], &[]);
+        let page = diff.listing(0, 100, &[Status::LeftOnly], &[], "");
         assert_eq!(page.total, 3);
         let row = page.rows.last().unwrap();
         assert_eq!(row.path, "src/keep/left");
@@ -506,9 +512,12 @@ mod tests {
         assert!(row.right.is_none());
         assert!(row.can_open);
         let root_path = page.rows[0].path.clone();
-        assert_eq!(diff.listing(0, 100, &[Status::LeftOnly], &[root_path]).total, 1);
-        assert_eq!(diff.listing(0, 100, &[], &[]).total, 0);
-        assert_eq!(diff.listing(1, 1, &[Status::LeftOnly], &[]).rows.len(), 1);
+        assert_eq!(diff.listing(0, 100, &[Status::LeftOnly], &[root_path], "").total, 1);
+        assert_eq!(diff.listing(0, 100, &[], &[], "").total, 0);
+        assert_eq!(diff.listing(1, 1, &[Status::LeftOnly], &[], "").rows.len(), 1);
+        // The query keeps matching rows and their ancestors.
+        let found = diff.listing(0, 100, &[Status::LeftOnly], &[], "LEFT");
+        assert_eq!(found.rows.iter().map(|r| r.path.as_str()).collect::<Vec<_>>(), ["src", "src/keep", "src/keep/left"]);
         assert!(Exclusions::compile(&["[".into()]).is_err());
     }
     #[test]
@@ -558,10 +567,10 @@ mod tests {
         let scanned = started.elapsed();
         let started = Instant::now();
         let all = [Status::Same, Status::Modified, Status::LeftOnly, Status::RightOnly, Status::TypeChanged, Status::Error];
-        let total = diff.listing(0, 500, &all, &[]).total;
+        let total = diff.listing(0, 500, &all, &[], "").total;
         let first = started.elapsed();
         let started = Instant::now();
-        diff.listing(total / 2, 500, &all, &[]);
+        diff.listing(total / 2, 500, &all, &[], "");
         let cached = started.elapsed();
         println!("entries {total}, scan {scanned:?}, first listing {first:?}, cached listing {cached:?}");
     }

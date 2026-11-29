@@ -9,10 +9,10 @@ import {
   Folder,
   FolderOpen,
   Link2,
-  RefreshCw,
-  Trash2,
+  Search,
   X,
 } from "lucide-react";
+import { ContextMenu, type MenuItem } from "./Menu";
 import {
   api,
   type FolderEntry,
@@ -38,6 +38,14 @@ export const freshMemory = (): FolderMemory => ({
   scrollTop: 0,
   selected: new Map(),
 });
+/** Commands the window menus call on the visible folder view. */
+export interface FolderHandle {
+  copy: (from: Side) => void;
+  remove: (side: Side) => void;
+  selectAll: () => void;
+  clearSelection: () => void;
+  filter: () => void;
+}
 /** Rows have a fixed height so the full list can be virtualised. */
 const ROW = 30;
 const CHUNK = 400;
@@ -164,6 +172,8 @@ export default function Folders({
   exclusions,
   memory,
   onOpen,
+  handle,
+  onStatus,
 }: {
   summary: FolderSummary;
   paths: Paths;
@@ -173,7 +183,14 @@ export default function Folders({
   exclusions: string[];
   memory: FolderMemory;
   onOpen: (pair: Paths, files: boolean) => void;
+  handle: React.MutableRefObject<FolderHandle | undefined>;
+  /** Selection size and status text for the window's menus and status bar. */
+  onStatus: (selected: number, text: string) => void;
 }) {
+  const [query, setQuery] = useState("");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterInput = useRef<HTMLInputElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; entry: FolderEntry }>();
   const [selected, setSelectedState] = useState(memory.selected);
   const setSelected = (next: Map<string, Picked>) => {
     memory.selected = next;
@@ -187,7 +204,8 @@ export default function Folders({
   const [view, setView] = useState({ top: memory.scrollTop, height: 800 });
   const list = useRef<HTMLDivElement>(null);
   const loading = useRef(new Set<string>());
-  const key = summary.session + "|" + statuses.join(",") + "|" + collapsed.join("\n");
+  const key =
+    summary.session + "|" + statuses.join(",") + "|" + collapsed.join("\n") + "|" + query.trim();
   const fresh = cache?.key === key;
   const total = cache?.total ?? 0;
   const first = Math.max(0, Math.floor(view.top / ROW) - OVERSCAN);
@@ -204,7 +222,7 @@ export default function Folders({
       if (loading.current.has(id)) continue;
       loading.current.add(id);
       api
-        .folderListing(summary.session, c * CHUNK, CHUNK, statuses, collapsed)
+        .folderListing(summary.session, c * CHUNK, CHUNK, statuses, collapsed, query.trim())
         .then((result) => {
           setCache((prev) => {
             const base: Cache =
@@ -261,14 +279,14 @@ export default function Folders({
       for (let i = a; i <= b; i++) {
         const r = rowAt(i);
         if (!r) {
-          const all = await api.folderListing(summary.session, a, b - a + 1, statuses, collapsed);
+          const all = await api.folderListing(summary.session, a, b - a + 1, statuses, collapsed, query.trim());
           return all.rows;
         }
         rows.push(r);
       }
       return rows;
     },
-    [cache, summary.session, statuses, collapsed],
+    [cache, summary.session, statuses, collapsed, query],
   );
   /** Plain click selects one row, Ctrl toggles, Shift extends from the last clicked row. */
   async function pick(index: number, e: { ctrlKey: boolean; shiftKey: boolean }, toggleOnly = false) {
@@ -362,6 +380,58 @@ export default function Folders({
     setSelected(new Map());
     refresh();
   }
+  const openFilter = () => {
+    setFilterOpen(true);
+    requestAnimationFrame(() => filterInput.current?.select());
+  };
+  handle.current = {
+    copy: (from) => void copy(from),
+    remove: (side) => void remove(side),
+    selectAll: () => void selectAll(true),
+    clearSelection: () => setSelected(new Map()),
+    filter: openFilter,
+  };
+  useEffect(() => {
+    onStatus(
+      selected.size,
+      (working ? working + " · " : "") +
+        summary.differences.toLocaleString() +
+        " differing · " +
+        total.toLocaleString() +
+        (query.trim() ? " matching" : " rows") +
+        (summary.excluded ? " · " + summary.excluded.toLocaleString() + " excluded" : "") +
+        (selected.size ? " · " + selected.size.toLocaleString() + " selected" : ""),
+    );
+  }, [selected, working, total, query, summary]);
+  /** Right-click acts on the selection when the row is part of it, otherwise on that row. */
+  function contextItems(entry: FolderEntry): MenuItem[] {
+    const join = (side: Side) => paths[side].replace(/\/$/, "") + "/" + entry.path;
+    const inSelection = selected.has(entry.path) && selected.size > 1;
+    const subject = inSelection ? selected.size.toLocaleString() + " selected items" : "this item";
+    const external = (side: Side, reveal: boolean) => () =>
+      void api.openExternal(join(side), reveal).catch((e) => setError(String(e)));
+    return [
+      { label: "Open comparison", disabled: !entry.canOpen, run: () => open(entry.path) },
+      {
+        label: "Open with default app",
+        items: (["left", "right"] as const)
+          .filter((side) => entry[side])
+          .map((side) => ({ label: sideName[side], run: external(side, false) })),
+      },
+      {
+        label: "Show in file manager",
+        items: (["left", "right"] as const)
+          .filter((side) => entry[side])
+          .map((side) => ({ label: sideName[side], run: external(side, true) })),
+      },
+      "-",
+      { label: "Copy " + subject + " to Modified", disabled: !!working || (!inSelection && !entry.left), run: () => void copy("left") },
+      { label: "Copy " + subject + " to Original", disabled: !!working || (!inSelection && !entry.right), run: () => void copy("right") },
+      "-",
+      { label: "Delete " + subject + " in Original…", danger: true, disabled: !!working || (!inSelection && !entry.left), run: () => void remove("left") },
+      { label: "Delete " + subject + " in Modified…", danger: true, disabled: !!working || (!inSelection && !entry.right), run: () => void remove("right") },
+    ];
+  }
 
   const rows: JSX.Element[] = [];
   for (let index = first; index < last; index++) {
@@ -391,6 +461,14 @@ export default function Folders({
           if ((e.target as Element).closest("button, input, a")) return;
           void pick(index, e);
         }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          if (!selected.has(entry.path)) {
+            setSelected(new Map([[entry.path, picked(entry)]]));
+            setAnchor(index);
+          }
+          setMenu({ x: e.clientX, y: e.clientY, entry });
+        }}
       >
         <td className="pick-cell">
           <input
@@ -411,77 +489,40 @@ export default function Folders({
   }
   return (
     <section className="folder-results">
-      <div className="workbar">
-        <div className="work-title">
-          <strong>
-            {summary.differences.toLocaleString()} differing{" "}
-            {summary.differences === 1 ? "entry" : "entries"}
-          </strong>
-          <span className="muted small">{total.toLocaleString()} rows</span>
-          {summary.excluded > 0 && (
-            <span
-              className="muted small"
-              title="Matching files and folder roots skipped during the scan"
-            >
-              {summary.excluded.toLocaleString()} excluded
-            </span>
-          )}
-        </div>
-        <div className="nav-controls folder-actions">
-          {selected.size > 0 && (
-            <>
-              <span className="small muted">{selected.size.toLocaleString()} selected</span>
-              <button
-                disabled={!!working || !count("left")}
-                title="Copy the selected Original entries to Modified"
-                onClick={() => void copy("left")}
-              >
-                Copy to Modified
-                <ArrowRight size={15} />
-              </button>
-              <button
-                disabled={!!working || !count("right")}
-                title="Copy the selected Modified entries to Original"
-                onClick={() => void copy("right")}
-              >
-                <ArrowLeft size={15} />
-                Copy to Original
-              </button>
-              <button
-                className="danger"
-                disabled={!!working || !count("left")}
-                title="Move the selected entries in Original to the Trash"
-                onClick={() => void remove("left")}
-              >
-                <Trash2 size={14} />
-                Delete in Original
-              </button>
-              <button
-                className="danger"
-                disabled={!!working || !count("right")}
-                title="Move the selected entries in Modified to the Trash"
-                onClick={() => void remove("right")}
-              >
-                <Trash2 size={14} />
-                Delete in Modified
-              </button>
-              <button
-                className="square"
-                title="Clear selection (Esc)"
-                aria-label="Clear selection"
-                onClick={() => setSelected(new Map())}
-              >
-                <X size={14} />
-              </button>
-            </>
-          )}
-          {working && <span className="small muted">{working}</span>}
-          <button onClick={refresh} disabled={!!working || refreshing} title="Scan both folders again">
-            <RefreshCw size={14} className={refreshing ? "spinner" : undefined} />
-            Refresh
+      {filterOpen && (
+        <div className="folder-filter">
+          <Search size={14} />
+          <input
+            ref={filterInput}
+            placeholder="Filter by name or path…"
+            value={query}
+            spellCheck={false}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setQuery("");
+                setFilterOpen(false);
+                list.current?.focus();
+              }
+            }}
+          />
+          <span className="small muted">
+            {query.trim() ? total.toLocaleString() + " matching rows" : ""}
+          </span>
+          <button
+            className="square"
+            title="Close filter (Esc)"
+            aria-label="Close filter"
+            onClick={() => {
+              setQuery("");
+              setFilterOpen(false);
+            }}
+          >
+            <X size={14} />
           </button>
         </div>
-      </div>
+      )}
+      {refreshing && <div className="folder-progress" aria-label="Rescanning" />}
       {error && <p role="alert" className="folder-error">{error}</p>}
       <div
         className="folder-list"
@@ -490,7 +531,11 @@ export default function Folders({
         onScroll={onScroll}
         onKeyDown={(e) => {
           if (e.key === "Escape") setSelected(new Map());
-          else if (e.key === "a" && e.ctrlKey) {
+          else if (e.key === "Delete" && selected.size) {
+            e.preventDefault();
+            const sides = [...selected.values()];
+            void remove(sides.some((p) => p.left) ? "left" : "right");
+          } else if (e.key === "a" && e.ctrlKey) {
             e.preventDefault();
             void selectAll(true);
           }
@@ -565,6 +610,9 @@ export default function Folders({
           </div>
         )}
       </div>
+      {menu && (
+        <ContextMenu at={menu} items={contextItems(menu.entry)} close={() => setMenu(undefined)} />
+      )}
     </section>
   );
 }

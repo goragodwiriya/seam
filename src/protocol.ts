@@ -159,6 +159,7 @@ export const api = {
     count: number,
     statuses: FolderStatus[],
     collapsed: string[],
+    query = "",
   ) =>
     invoke<FolderListing>("folder_listing", {
       session,
@@ -166,7 +167,16 @@ export const api = {
       count,
       statuses,
       collapsed,
+      query,
     }),
+  /** The first `limit` bytes of a file, as binary. */
+  readBytes: (path: string, limit: number) =>
+    invoke<ArrayBuffer>("read_bytes", { path, limit }),
+  /** Native GTK chooser; the selection arrives as an `open-paths` event. */
+  choosePaths: (folders: boolean) => invoke<void>("choose_paths", { folders }),
+  /** Opens with the default application, or shows the item in the file manager. */
+  openExternal: (path: string, reveal: boolean) =>
+    invoke<void>("open_external", { path, reveal }),
   window: (request: WindowRequest) =>
     invoke<DiffWindow>("read_window", { ...request }),
   jump: (request: JumpRequest) =>
