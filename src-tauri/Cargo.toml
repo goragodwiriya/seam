@@ -25,3 +25,7 @@ tempfile = "=3.23.0"
 libc = "=0.2.191"
 gtk = "=0.18.2"
 globset = "=0.4.16"
+
+[profile.release]
+# Smaller binary without debug symbols in the package.
+strip = true

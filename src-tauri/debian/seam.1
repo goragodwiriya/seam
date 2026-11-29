@@ -1,0 +1,52 @@
+.TH SEAM 1 "November 2026" "Seam 1.0.0" "User Commands"
+.SH NAME
+seam \- compare and merge files and folders
+.SH SYNOPSIS
+.B seam
+.RI [ ORIGINAL " [" MODIFIED ]]
+.br
+.B seam
+.I LOCAL BASE REMOTE
+.RB [ \-\-output
+.IR MERGED ]
+.SH DESCRIPTION
+.B Seam
+compares two files or two folders side by side. Text files open in an
+editable view where changed blocks can be copied between the sides; very
+large files open in a read-only view that reads them a window at a time.
+Folder comparisons list both trees together and can copy, delete, search and
+synchronise entries.
+.PP
+With three files, Seam opens a three-way merge of LOCAL and REMOTE into BASE.
+.PP
+A running Seam window receives later invocations and opens them as new tabs.
+.SH OPTIONS
+.TP
+.BR \-o ", " \-\-output " " \fIFILE\fR
+Save the three-way merge result to FILE. Non-conflicting changes are merged
+automatically, and Seam runs in its own process so that
+.B git mergetool
+waits for it.
+.TP
+.B \-\-
+Treat the following arguments as paths.
+.SH ENVIRONMENT
+.TP
+.B SEAM_NEW_INSTANCE
+When set, open a separate window instead of a tab in the running one.
+.TP
+.B SEAM_COMPARE_THREADS
+Number of threads used to compare file contents in folder scans.
+.TP
+.B TMPDIR
+Where snapshots of large files and Git revisions are stored.
+.SH EXAMPLES
+.nf
+seam old.txt new.txt
+seam ~/project\-v1 ~/project\-v2
+git config \-\-global mergetool.seam.cmd 'seam "$LOCAL" "$BASE" "$REMOTE" \-\-output "$MERGED"'
+.fi
+.SH SEE ALSO
+.BR git\-mergetool (1)
+.PP
+https://github.com/goragodwiriya/seam

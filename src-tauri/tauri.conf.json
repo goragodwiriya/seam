@@ -7,7 +7,8 @@
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
     "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
+    "frontendDist": "../dist",
+    "beforeBundleCommand": "node scripts/deb-docs.mjs"
   },
   "app": {
     "windows": [
@@ -42,9 +43,13 @@
           "/usr/share/nemo/actions/seam-1.nemo_action": "../integration/seam-1.nemo_action",
           "/usr/share/nemo/actions/seam-2.nemo_action": "../integration/seam-2.nemo_action",
           "/usr/share/nautilus-python/extensions/seam_compare.py": "../integration/seam_compare.py",
-          "/usr/lib/seam/seam-select": "../integration/seam-select"
+          "/usr/lib/seam/seam-select": "../integration/seam-select",
+          "/usr/share/doc/seam/copyright": "debian/copyright",
+          "/usr/share/doc/seam/changelog.gz": "debian/changelog.gz",
+          "/usr/share/man/man1/seam.1.gz": "debian/seam.1.gz"
         },
         "depends": [
+          "libc6",
           "python3"
         ],
         "section": "devel",
@@ -55,6 +60,6 @@
     "copyright": "Copyright (c) 2026 Goragod Wiriya. MIT License.",
     "license": "MIT",
     "homepage": "https://github.com/goragodwiriya/seam",
-    "longDescription": "Seam compares files and folders side by side. Text files open in an editable, Meld-style view with block copy, find and replace, and live recomputation; very large files open in a windowed read-only view. Folder comparison handles large trees, content search, copy, delete and one-way sync. Seam also compares with Git revisions, works as a three-way merge tool, previews images and binary files, and has an English and Thai interface."
+    "longDescription": "Seam compares files and folders side by side. Text files open in an\neditable, Meld-style view with block copy, find and replace; very large\nfiles open in a windowed read-only view. Folder comparison handles large\ntrees, content search, copy, delete and one-way sync. Seam also compares\nwith Git revisions, works as a three-way merge tool, previews images and\nbinary files, and has an English and Thai interface."
   }
 }
