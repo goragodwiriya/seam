@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ask, open } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -23,16 +24,19 @@ import {
   type DiffOptions,
   type FolderStatus,
   type Paths,
+  type ScanProgress,
   type Side,
 } from "./protocol";
 import Workspace from "./Workspace";
-import Folders from "./Folders";
+import Folders, { freshMemory } from "./Folders";
 import type { MergeStats } from "./MergeEditor";
 import { bytes, empty, native, save, saved, sideName } from "./util";
 
 const MergeEditor = lazy(() => import("./MergeEditor"));
 type View = "edit" | "split" | "inline";
 const sides = ["left", "right"] as const;
+/** Folder tabs rescan silently on focus only when the last scan was this quick. */
+const QUICK_SCAN_MS = 1500;
 
 /** A request from the window to this tab: open a pair, or set one side. */
 export type TabRequestBody =
@@ -88,6 +92,13 @@ export default function Tab(props: Props) {
   const [busy, setBusy] = useState(false);
   const [cursor, setCursor] = useState("");
   const [retry, setRetry] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [progress, setProgress] = useState<ScanProgress>();
+  const quietNext = useRef(false);
+  const comparisonRef = useRef(comparison);
+  comparisonRef.current = comparison;
+  const lastScan = useRef({ ms: Infinity, at: 0 });
+  const folderMemory = useRef(freshMemory());
   const input = useRef(paths);
   const revision = useRef(0);
   const current = useRef(props);
@@ -121,6 +132,7 @@ export default function Tab(props: Props) {
     void discardOk().then((ok) => {
       if (!ok) return;
       input.current = pair;
+      folderMemory.current = freshMemory();
       setFilePair(files);
       if (files) setView("edit");
       setPaths(pair);
@@ -172,11 +184,50 @@ export default function Tab(props: Props) {
       document.removeEventListener("keydown", key);
     };
   }, [menu]);
+  /** Rescans while the current result stays on screen. */
+  function quietRefresh() {
+    quietNext.current = true;
+    setRetry((n) => n + 1);
+  }
+  function cancel() {
+    revision.current++;
+    setBusy(false);
+    setProgress(undefined);
+    setError("Comparison cancelled.");
+    if (native) void api.clear(id).catch(() => {});
+  }
+  useEffect(() => {
+    if (!native) return;
+    const off = listen<[number, ScanProgress]>("scan-progress", ({ payload }) => {
+      if (payload[0] === id) setProgress(payload[1]);
+    });
+    return () => void off.then((f) => f()).catch(() => {});
+  }, [id]);
+  // Folder tabs pick up changes made elsewhere when the user comes back.
+  useEffect(() => {
+    const check = () => {
+      const scan = lastScan.current;
+      if (
+        current.current.active &&
+        comparisonRef.current?.kind === "folder" &&
+        scan.ms < QUICK_SCAN_MS &&
+        Date.now() - scan.at > 3000 &&
+        !document.hidden
+      )
+        quietRefresh();
+    };
+    if (active) check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [active]);
   useEffect(() => {
     const seq = ++revision.current;
-    setComparison(undefined);
+    const quiet = quietNext.current && !!comparisonRef.current;
+    quietNext.current = false;
+    if (!quiet) setComparison(undefined);
     setCursor("");
     setError("");
+    setProgress(undefined);
     if (filePair && paths.left && paths.right) setMergePair(paths);
     if (!paths.left || !paths.right) {
       if (native)
@@ -194,7 +245,9 @@ export default function Tab(props: Props) {
       setBusy(false);
       return;
     }
-    setBusy(true);
+    if (quiet) setRefreshing(true);
+    else setBusy(true);
+    const started = performance.now();
     void api
       .compute({
         slot: id,
@@ -205,6 +258,7 @@ export default function Tab(props: Props) {
       })
       .then((result) => {
         if (seq !== revision.current) return;
+        lastScan.current = { ms: performance.now() - started, at: Date.now() };
         setComparison(result);
         setMergePair(result.kind === "file" ? paths : undefined);
         setChooseFolders(result.kind === "folder");
@@ -214,7 +268,10 @@ export default function Tab(props: Props) {
         if (seq === revision.current) setError(String(e));
       })
       .finally(() => {
-        if (seq === revision.current) setBusy(false);
+        if (seq === revision.current) {
+          setBusy(false);
+          setRefreshing(false);
+        }
       });
     return () => {
       revision.current++;
@@ -238,7 +295,7 @@ export default function Tab(props: Props) {
 
   return (
     <div className="tab-page" hidden={!active}>
-      <main className={summary || editing ? "compact" : undefined}>
+      <main className={summary || editing || folders ? "compact" : undefined}>
         <div className="heading">
           <div>
             <h1>{folderMode ? "Folder comparison" : "File comparison"}</h1>
@@ -460,18 +517,32 @@ export default function Tab(props: Props) {
           ) : busy ? (
             <div className="empty-state" role="status">
               <LoaderCircle className="spinner" />
-              <h2>Comparing…</h2>
-              <p>Reading the selected paths.</p>
+              <h2>{progress?.phase === "compare" ? "Comparing contents…" : "Comparing…"}</h2>
+              <p>
+                {!progress
+                  ? "Reading the selected paths."
+                  : progress.phase === "scan"
+                    ? progress.done.toLocaleString() + " entries scanned"
+                    : progress.done.toLocaleString() +
+                      " of " +
+                      progress.total.toLocaleString() +
+                      " same-size files read"}
+              </p>
+              <button className="outline" onClick={cancel}>
+                Cancel
+              </button>
             </div>
           ) : folders ? (
             <Folders
-              key={folders.session + "-" + props.statuses.join(",")}
+              key={paths.left + "\0" + paths.right}
               statuses={props.statuses}
               summary={folders}
               paths={paths}
               exclusions={props.exclusions}
+              memory={folderMemory.current}
+              refreshing={refreshing}
               onOpen={props.onOpen}
-              refresh={() => setRetry((n) => n + 1)}
+              refresh={quietRefresh}
             />
           ) : summary ? (
             <Workspace

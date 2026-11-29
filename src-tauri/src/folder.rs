@@ -2,6 +2,11 @@ use crate::exclusions::Exclusions;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashSet},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Mutex,
+    },
+    time::{Duration, Instant},
     ffi::OsString,
     fs::{self, File, FileType, OpenOptions},
     io::{self, Read},
@@ -80,6 +85,32 @@ pub struct FolderDiff {
     differences: Vec<usize>,
     errors: usize,
     excluded: usize,
+    /// Visible entry ids for the last filter and collapse state, so scrolling
+    /// through a large tree does not recompute visibility for every chunk.
+    visible: Mutex<Option<(Vec<Status>, Vec<String>, Vec<usize>)>>,
+}
+
+/// Scan progress: `phase` is "scan" while listing entries and "compare" while
+/// reading files of equal size; `total` is known only in the compare phase.
+#[derive(Clone, Serialize)]
+pub struct Progress {
+    pub phase: &'static str,
+    pub done: usize,
+    pub total: usize,
+}
+
+/// Calls `report` at most every 150 ms.
+struct Throttle<'a> {
+    last: Instant,
+    report: &'a (dyn Fn(Progress) + Sync),
+}
+impl Throttle<'_> {
+    fn tick(&mut self, phase: &'static str, done: usize, total: usize) {
+        if self.last.elapsed() >= Duration::from_millis(150) {
+            self.last = Instant::now();
+            (self.report)(Progress { phase, done, total });
+        }
+    }
 }
 
 fn names(path: &Path) -> io::Result<BTreeSet<OsString>> {
@@ -129,6 +160,61 @@ fn same_contents(
         return Err(io::Error::other("File changed during comparison"));
     }
     Ok(equal)
+}
+
+type Outcome = (usize, io::Result<bool>);
+
+/// Compares file pairs on several threads; network shares are latency bound,
+/// so overlapping reads helps even on a single disk.
+fn compare_all(
+    pending: &[(usize, PathBuf, PathBuf)],
+    cancelled: &(impl Fn() -> bool + Sync),
+    throttle: &mut Throttle,
+) -> Result<Vec<Outcome>, String> {
+    let next = AtomicUsize::new(0);
+    let done = AtomicUsize::new(0);
+    let workers = std::env::var("SEAM_COMPARE_THREADS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map_or(4, |n| n.get())
+                .clamp(2, 8)
+        })
+        .clamp(1, 32)
+        .min(pending.len().max(1));
+    let results = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..workers)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut buffers = [vec![0; 128 * 1024], vec![0; 128 * 1024]];
+                    let mut out = Vec::new();
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        if i >= pending.len() || cancelled() {
+                            break;
+                        }
+                        let (index, a, b) = &pending[i];
+                        out.push((*index, same_contents(a, b, &mut buffers, cancelled)));
+                        done.fetch_add(1, Ordering::Relaxed);
+                    }
+                    out
+                })
+            })
+            .collect();
+        while handles.iter().any(|h| !h.is_finished()) {
+            throttle.tick("compare", done.load(Ordering::Relaxed), pending.len());
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect::<Vec<_>>()
+    });
+    if cancelled() {
+        return Err("Comparison replaced".into());
+    }
+    Ok(results)
 }
 
 fn kind(t: FileType) -> &'static str {
@@ -184,18 +270,25 @@ impl FolderDiff {
         a: &Path,
         b: &Path,
         exclusions: &Exclusions,
-        cancelled: impl Fn() -> bool,
+        cancelled: impl Fn() -> bool + Sync,
+        report: &(dyn Fn(Progress) + Sync),
     ) -> Result<Self, String> {
+        let mut throttle = Throttle {
+            last: Instant::now(),
+            report,
+        };
+        // Files of equal size whose contents still need reading: (entry, left, right).
+        let mut pending: Vec<(usize, PathBuf, PathBuf)> = Vec::new();
         let mut stack = Vec::new();
         children(Path::new(""), Some(a), Some(b), None, &mut stack)
             .map_err(|e| format!("Cannot list folder: {e}"))?;
         let mut entries = Vec::new();
         let mut excluded = 0;
-        let mut buffers = [vec![0; 128 * 1024], vec![0; 128 * 1024]];
         while let Some(node) = stack.pop() {
             if cancelled() {
                 return Err("Comparison replaced".into());
             }
+            throttle.tick("scan", entries.len(), 0);
             if exclusions.matches(&node.rel) {
                 excluded += 1;
                 continue;
@@ -239,10 +332,15 @@ impl FolderDiff {
                     }
                     (Some("file"), Some("file")) => {
                         entry.can_open = node.rel.to_str().is_some();
-                        if same_contents(&left, &right, &mut buffers, &cancelled)? {
-                            Status::Same
-                        } else {
+                        let size = |s: &Option<SideInfo>| s.as_ref().and_then(|i| i.size);
+                        if size(&entry.left) != size(&entry.right) {
                             Status::Modified
+                        } else {
+                            // Read later, in parallel with other equal-size pairs.
+                            if size(&entry.left) != Some(0) {
+                                pending.push((entries.len(), left.clone(), right.clone()));
+                            }
+                            Status::Same
                         }
                     }
                     (Some("link"), Some("link")) => {
@@ -273,6 +371,18 @@ impl FolderDiff {
             }
             entries.push(entry);
         }
+        for (index, result) in compare_all(&pending, &cancelled, &mut throttle)? {
+            let entry = &mut entries[index];
+            match result {
+                Ok(true) => {}
+                Ok(false) => entry.status = Status::Modified,
+                Err(e) => {
+                    entry.status = Status::Error;
+                    entry.detail = Some(e.to_string());
+                    entry.can_open = false;
+                }
+            }
+        }
         for i in (0..entries.len()).rev() {
             if let Some(p) = entries[i].parent {
                 entries[p].expandable = true;
@@ -292,6 +402,7 @@ impl FolderDiff {
             differences,
             errors,
             excluded,
+            visible: Mutex::new(None),
         })
     }
     pub fn summary(&self, session: u64) -> FolderSummary {
@@ -303,12 +414,15 @@ impl FolderDiff {
             excluded: self.excluded,
         }
     }
-    pub fn listing(
-        &self,
-        start: usize,
-        statuses: &[Status],
-        collapsed: &HashSet<usize>,
-    ) -> Listing {
+    fn visible_ids(&self, statuses: &[Status], collapsed: &[String]) -> Vec<usize> {
+        if let Ok(cache) = self.visible.lock() {
+            if let Some((st, co, ids)) = cache.as_ref() {
+                if st == statuses && co == collapsed {
+                    return ids.clone();
+                }
+            }
+        }
+        let closed: HashSet<&str> = collapsed.iter().map(String::as_str).collect();
         // Include the ancestors of a match so nested paths remain navigable across filters.
         let mut visible: Vec<_> = self
             .entries
@@ -322,33 +436,43 @@ impl FolderDiff {
                 }
             }
         }
-        let mut rows = Vec::new();
-        let mut total = 0;
+        let mut ids = Vec::new();
         for e in &self.entries {
             if let Some(parent) = e.parent {
-                if !visible[parent] || collapsed.contains(&parent) {
+                if !visible[parent] || closed.contains(self.entries[parent].path.as_str()) {
                     visible[e.id] = false;
                 }
             }
             if visible[e.id] {
-                if total >= start && rows.len() < 100 {
-                    rows.push(e.clone());
-                }
-                total += 1;
+                ids.push(e.id);
             }
         }
-        Listing { rows, total }
+        if let Ok(mut cache) = self.visible.lock() {
+            *cache = Some((statuses.to_vec(), collapsed.to_vec(), ids.clone()));
+        }
+        ids
     }
-    pub fn page(&self, start: usize, only_changes: bool) -> Vec<Entry> {
-        if only_changes {
-            self.differences
-                .iter()
-                .skip(start)
-                .take(100)
-                .map(|&i| self.entries[i].clone())
-                .collect()
-        } else {
-            self.entries.iter().skip(start).take(100).cloned().collect()
+    /// Rows `[start, start + count)` of the visible tree. Collapsed folders are
+    /// given by path so the state survives a rescan.
+    pub fn listing(
+        &self,
+        start: usize,
+        count: usize,
+        statuses: &[Status],
+        collapsed: &[String],
+    ) -> Listing {
+        let mut collapsed = collapsed.to_vec();
+        collapsed.sort();
+        let ids = self.visible_ids(statuses, &collapsed);
+        let rows = ids
+            .iter()
+            .skip(start)
+            .take(count.min(200_000))
+            .map(|&i| self.entries[i].clone())
+            .collect();
+        Listing {
+            rows,
+            total: ids.len(),
         }
     }
 }
@@ -370,24 +494,21 @@ mod tests {
         }
         fs::write(a.join("src/keep/left"), b"abc").unwrap();
         let filters = Exclusions::compile(&["src/cache".into(), "*.{bak,swp}".into()]).unwrap();
-        let diff = FolderDiff::scan(&a, &b, &filters, || false).unwrap();
+        let diff = FolderDiff::scan(&a, &b, &filters, || false, &|_| {}).unwrap();
         assert_eq!(diff.summary(1).excluded, 2);
         assert_eq!(diff.entries.len(), 4);
         assert_eq!(diff.summary(1).differences, 3);
-        let page = diff.listing(0, &[Status::LeftOnly], &HashSet::new());
+        let page = diff.listing(0, 100, &[Status::LeftOnly], &[]);
         assert_eq!(page.total, 3);
         let row = page.rows.last().unwrap();
         assert_eq!(row.path, "src/keep/left");
         assert_eq!(row.left.as_ref().unwrap().size, Some(3));
         assert!(row.right.is_none());
         assert!(row.can_open);
-        let root_id = page.rows[0].id;
-        assert_eq!(
-            diff.listing(0, &[Status::LeftOnly], &HashSet::from([root_id]))
-                .total,
-            1
-        );
-        assert_eq!(diff.listing(0, &[], &HashSet::new()).total, 0);
+        let root_path = page.rows[0].path.clone();
+        assert_eq!(diff.listing(0, 100, &[Status::LeftOnly], &[root_path]).total, 1);
+        assert_eq!(diff.listing(0, 100, &[], &[]).total, 0);
+        assert_eq!(diff.listing(1, 1, &[Status::LeftOnly], &[]).rows.len(), 1);
         assert!(Exclusions::compile(&["[".into()]).is_err());
     }
     #[test]
@@ -406,7 +527,7 @@ mod tests {
         fs::create_dir(b.join("changed-type")).unwrap();
         fs::create_dir(a.join("empty")).unwrap();
         fs::write(b.join("extra"), b"").unwrap();
-        let diff = FolderDiff::scan(&a, &b, &Exclusions::compile(&[]).unwrap(), || false).unwrap();
+        let diff = FolderDiff::scan(&a, &b, &Exclusions::compile(&[]).unwrap(), || false, &|_| {}).unwrap();
         assert_eq!(diff.summary(1).differences, 5);
         for (path, status) in [
             ("empty", Status::LeftOnly),
@@ -422,7 +543,26 @@ mod tests {
                 .iter()
                 .any(|e| e.path == path && e.status == status));
         }
-        assert!(diff.page(5, true).is_empty());
-        assert!(FolderDiff::scan(&a, &b, &Exclusions::compile(&[]).unwrap(), || true).is_err());
+        assert!(FolderDiff::scan(&a, &b, &Exclusions::compile(&[]).unwrap(), || true, &|_| {}).is_err());
+    }
+
+    /// Times a real pair: SEAM_BENCH_A=… SEAM_BENCH_B=… cargo test --release bench_folders -- --ignored --nocapture
+    #[test]
+    #[ignore = "needs SEAM_BENCH_A and SEAM_BENCH_B"]
+    fn bench_folders() {
+        let (Ok(a), Ok(b)) = (std::env::var("SEAM_BENCH_A"), std::env::var("SEAM_BENCH_B")) else {
+            return;
+        };
+        let started = Instant::now();
+        let diff = FolderDiff::scan(Path::new(&a), Path::new(&b), &Exclusions::compile(&[]).unwrap(), || false, &|_| {}).unwrap();
+        let scanned = started.elapsed();
+        let started = Instant::now();
+        let all = [Status::Same, Status::Modified, Status::LeftOnly, Status::RightOnly, Status::TypeChanged, Status::Error];
+        let total = diff.listing(0, 500, &all, &[]).total;
+        let first = started.elapsed();
+        let started = Instant::now();
+        diff.listing(total / 2, 500, &all, &[]);
+        let cached = started.elapsed();
+        println!("entries {total}, scan {scanned:?}, first listing {first:?}, cached listing {cached:?}");
     }
 }

@@ -10,7 +10,15 @@ import {
 } from "lucide-react";
 import { language, monaco, themeName } from "./monaco";
 import { api, type DiffOptions, type Paths, type Side } from "./protocol";
-import { chunkAt, computeChunks, lineEdit, mapLine, other, type Chunk } from "./merge";
+import { chunkAt, computeChunks, lineEdit, mapLine, other, type Chunk, type DiffResult } from "./merge";
+import DiffWorker from "./diff.worker?worker";
+import { native } from "./util";
+
+/** Below this many lines the diff runs inline; above it, in a worker. */
+const SYNC_LINES = 20000;
+/** How often open files are checked for changes made elsewhere. */
+const WATCH_MS = 2000;
+type Change = { kind: "changed" | "deleted"; stamp: string };
 
 type Ed = monaco.editor.IStandaloneCodeEditor;
 type Mode = "copy" | "delete" | "insert";
@@ -20,6 +28,8 @@ interface Doc {
   saved: number;
   dirty: boolean;
   missing: boolean;
+  /** A disk stamp the user chose to keep their own version over. */
+  ignored?: string;
 }
 interface Band {
   index: number;
@@ -81,6 +91,7 @@ export default function MergeEditor(props: Props) {
   const [height, setHeight] = useState(0);
   const [mode, setMode] = useState<Mode>("copy");
   const [ready, setReady] = useState(false);
+  const [changed, setChanged] = useState<Partial<Record<Side, Change>>>({});
 
   // Geometry of the connecting bands between the two panes.
   const frame = useRef(0);
@@ -162,31 +173,71 @@ export default function MergeEditor(props: Props) {
     }
   }, []);
 
-  const recompute = useCallback(() => {
+  const computedFor = useRef("");
+  const worker = useRef<Worker>();
+  const request = useRef({ id: 0, key: "", busy: false });
+  const versionKey = () => {
     const { left, right } = editors.current;
-    if (!left || !right) return;
-    const result = computeChunks(
-      left.getModel()!.getLinesContent(),
-      right.getModel()!.getLinesContent(),
-      current.current.options,
-    );
-    chunks.current = result.chunks;
-    setCount(result.chunks.length);
-    setNote(
-      result.regexError
-        ? "Invalid exclude regex: " + result.regexError
-        : result.timedOut
-          ? "Difference search timed out; some blocks may be wider than necessary."
-          : "",
-    );
-    current.current.onStats({
-      changes: result.chunks.length,
-      additions: result.chunks.reduce((n, c) => n + c.right[1] - c.right[0], 0),
-      deletions: result.chunks.reduce((n, c) => n + c.left[1] - c.left[0], 0),
-    });
-    decorate();
-    draw();
-  }, [decorate, draw]);
+    return left && right ? left.getModel()!.getVersionId() + ":" + right.getModel()!.getVersionId() : "";
+  };
+  const apply = useCallback(
+    (result: DiffResult, key: string) => {
+      chunks.current = result.chunks;
+      computedFor.current = key;
+      setCount(result.chunks.length);
+      setNote(
+        result.regexError
+          ? "Invalid exclude regex: " + result.regexError
+          : result.timedOut
+            ? "Difference search timed out; some blocks may be wider than necessary."
+            : "",
+      );
+      current.current.onStats({
+        changes: result.chunks.length,
+        additions: result.chunks.reduce((n, c) => n + c.right[1] - c.right[0], 0),
+        deletions: result.chunks.reduce((n, c) => n + c.left[1] - c.left[0], 0),
+      });
+      decorate();
+      draw();
+    },
+    [decorate, draw],
+  );
+  /** Recomputes the blocks; large files go to a worker so the editor never freezes. */
+  const recompute = useCallback(
+    (sync = false) => {
+      const { left, right } = editors.current;
+      if (!left || !right) return;
+      const key = versionKey();
+      const a = left.getModel()!.getLinesContent();
+      const b = right.getModel()!.getLinesContent();
+      if (sync || a.length + b.length < SYNC_LINES) {
+        request.current.id++;
+        apply(computeChunks(a, b, current.current.options), key);
+        return;
+      }
+      // A newer request makes a running one useless: restart the worker.
+      if (request.current.busy) {
+        worker.current?.terminate();
+        worker.current = undefined;
+      }
+      if (!worker.current) {
+        const w = new DiffWorker();
+        w.onmessage = (e: MessageEvent<{ id: number; result: DiffResult }>) => {
+          if (e.data.id !== request.current.id) return;
+          request.current.busy = false;
+          apply(e.data.result, request.current.key);
+        };
+        worker.current = w;
+      }
+      request.current = { id: request.current.id + 1, key, busy: true };
+      worker.current.postMessage({ id: request.current.id, left: a, right: b, options: current.current.options });
+    },
+    [apply],
+  );
+  /** Block actions must use blocks that match the current text. */
+  const ensureFresh = () => {
+    if (computedFor.current !== versionKey()) recompute(true);
+  };
 
   // Load both files and create the editors.
   useEffect(() => {
@@ -302,6 +353,8 @@ export default function MergeEditor(props: Props) {
       cancelAnimationFrame(release);
       cancelAnimationFrame(frame.current);
       disposables.reverse().forEach((d) => d.dispose());
+      worker.current?.terminate();
+      worker.current = undefined;
       editors.current = {};
       marks.current = {};
       current.current.onStats(undefined);
@@ -384,6 +437,7 @@ export default function MergeEditor(props: Props) {
   };
   /** Acts on block `index` from `from` side using the given mode. */
   const act = (index: number, from: Side, how: Mode) => {
+    ensureFresh();
     const c = chunks.current[index];
     if (!c) return;
     const to = other(from);
@@ -419,6 +473,7 @@ export default function MergeEditor(props: Props) {
     const from = other(to);
     const side = focused.current;
     const line = editors.current[side]?.getPosition()?.lineNumber ?? 0;
+    ensureFresh();
     const i = chunkAt(chunks.current, side, line);
     if (i >= 0) act(i, from, how);
   }, []);
@@ -440,6 +495,77 @@ export default function MergeEditor(props: Props) {
     return () => window.removeEventListener("keydown", handle, true);
   }, [go, push]);
 
+  /** Loads the disk version into a clean pane, keeping undo history and scroll position. */
+  const reload = async (side: Side) => {
+    const ed = editors.current[side];
+    const doc = docsRef.current?.[side];
+    if (!ed || !doc) return;
+    try {
+      const file = await api.readText(doc.path);
+      const model = ed.getModel()!;
+      const top = ed.getScrollTop();
+      const position = ed.getPosition();
+      if (model.getValue() !== file.text)
+        model.pushEditOperations([], [{ range: model.getFullModelRange(), text: file.text }], () => null);
+      model.setEOL(file.crlf ? monaco.editor.EndOfLineSequence.CRLF : monaco.editor.EndOfLineSequence.LF);
+      ed.setScrollTop(top);
+      if (position) ed.setPosition(position);
+      const saved = model.getAlternativeVersionId();
+      setDocs((prev) =>
+        prev && {
+          ...prev,
+          [side]: { ...prev[side], stamp: file.stamp, saved, dirty: false, missing: file.missing, ignored: undefined },
+        },
+      );
+      setChanged((c) => ({ ...c, [side]: undefined }));
+    } catch (e) {
+      // Keep the open text; the file may be mid-write or no longer readable as text.
+      setNote("Could not reload " + sideName[side].toLowerCase() + " file: " + String(e));
+    }
+  };
+  const checking = useRef(false);
+  /** One stat per file: a clean pane reloads, an edited one shows a notice. */
+  const check = useCallback(async () => {
+    const d = docsRef.current;
+    if (!d || checking.current || !native) return;
+    checking.current = true;
+    try {
+      const stamps = await api.fileStamps([d.left.path, d.right.path]);
+      sides.forEach((side, i) => {
+        const doc = docsRef.current?.[side];
+        const now = stamps[i];
+        if (!doc || now === doc.stamp || now === doc.ignored) return;
+        if (now === "") {
+          if (!doc.missing) setChanged((c) => ({ ...c, [side]: { kind: "deleted", stamp: now } }));
+        } else if (!doc.dirty) void reloadRef.current(side);
+        else setChanged((c) => ({ ...c, [side]: { kind: "changed", stamp: now } }));
+      });
+    } catch {
+      /* A transient stat failure is retried on the next tick. */
+    } finally {
+      checking.current = false;
+    }
+  }, []);
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setInterval(() => {
+      if (current.current.active && !document.hidden) void check();
+    }, WATCH_MS);
+    const focus = () => void check();
+    window.addEventListener("focus", focus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", focus);
+    };
+  }, [ready, check]);
+  const keepMine = (side: Side) => {
+    const stamp = changed[side]?.stamp;
+    setDocs((prev) => prev && { ...prev, [side]: { ...prev[side], ignored: stamp } });
+    setChanged((c) => ({ ...c, [side]: undefined }));
+  };
+
   const save = async (side: Side, force = false) => {
     const ed = editors.current[side];
     const doc = docsRef.current?.[side];
@@ -448,11 +574,13 @@ export default function MergeEditor(props: Props) {
     const version = model.getAlternativeVersionId();
     try {
       const stamp = await api.saveText(doc.path, model.getValue(), force ? null : doc.stamp);
+      setChanged((c) => ({ ...c, [side]: undefined }));
       setDocs((prev) =>
         prev && {
           ...prev,
           [side]: {
             ...prev[side],
+            ignored: undefined,
             stamp,
             saved: version,
             missing: false,
@@ -548,6 +676,34 @@ export default function MergeEditor(props: Props) {
           </div>
         ))}
       </div>
+      {sides.some((side) => changed[side]) && (
+        <div className="merge-alerts">
+          {sides.map((side) => {
+            const c = changed[side];
+            return (
+              <div className="merge-alert" key={side}>
+                {c && (
+                  <>
+                    <span>
+                      {c.kind === "deleted"
+                        ? sideName[side] + " file was deleted on disk. Saving recreates it."
+                        : sideName[side] + " file changed on disk and you have unsaved edits."}
+                    </span>
+                    {c.kind === "changed" && (
+                      <button className="outline" onClick={() => void reload(side)}>
+                        Reload from disk
+                      </button>
+                    )}
+                    <button className="outline" onClick={() => keepMine(side)}>
+                      {c.kind === "changed" ? "Keep my version" : "OK"}
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className="merge-body">
         <div className="merge-pane" ref={hosts.left} />
         <div className={"merge-link mode-" + mode} ref={link}>

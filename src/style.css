@@ -1284,3 +1284,55 @@ main.compact .actions {
   flex: none;
   padding: 4px 0;
 }
+
+/* Virtualised folder rows: every row has the same height. */
+.folder-list .paired-tree tbody tr.tree-row {
+  height: 30px;
+}
+.folder-list .paired-tree tbody td {
+  padding-top: 0;
+  padding-bottom: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.folder-list .paired-tree .entry-status {
+  white-space: nowrap;
+}
+.folder-list tr.spacer td {
+  padding: 0;
+  border: 0;
+}
+.tree-row.pending td {
+  background: repeating-linear-gradient(90deg, transparent 0 40%, var(--hover) 40% 60%, transparent 60%);
+  opacity: 0.4;
+}
+.folder-error {
+  margin: 6px 12px;
+  color: var(--red);
+}
+
+.merge-alerts {
+  display: grid;
+  grid-template-columns: 1fr 64px 1fr;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bar));
+  border-bottom: 1px solid var(--border);
+}
+.merge-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  min-width: 0;
+}
+.merge-alert:last-child {
+  grid-column: 3;
+}
+.merge-alert:empty {
+  padding: 0;
+}
+.merge-alert button {
+  padding: 2px 8px;
+  font-size: 12px;
+}

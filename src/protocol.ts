@@ -87,6 +87,11 @@ export interface FolderSide {
   modifiedMs: number | null;
 }
 export type FolderStatus = FolderEntry["status"];
+export interface ScanProgress {
+  phase: "scan" | "compare";
+  done: number;
+  total: number;
+}
 export interface FolderListing {
   rows: FolderEntry[];
   total: number;
@@ -131,6 +136,8 @@ export interface Report {
 export const api = {
   readText: (path: string) => invoke<TextFile>("read_text", { path }),
   /** Resolves to the new modification stamp. Rejects with "CONFLICT:…" when the file changed on disk. */
+  /** Modification stamps ("" when missing) for change detection. */
+  fileStamps: (paths: string[]) => invoke<string[]>("file_stamps", { paths }),
   saveText: (path: string, text: string, expected: string | null) =>
     invoke<string>("save_text", { path, text, expected }),
   clear: (slot: number) => invoke<void>("clear_diff", { slot }),
@@ -145,15 +152,18 @@ export const api = {
     invoke<Report>("delete_entries", { root, paths, permanent }),
   validateExclusions: (patterns: string[]) =>
     invoke<void>("validate_exclusions", { patterns }),
+  /** Rows [start, start + count) of the visible tree; collapsed folders by path. */
   folderListing: (
     session: number,
     start: number,
+    count: number,
     statuses: FolderStatus[],
-    collapsed: number[],
+    collapsed: string[],
   ) =>
     invoke<FolderListing>("folder_listing", {
       session,
       start,
+      count,
       statuses,
       collapsed,
     }),

@@ -34,6 +34,16 @@ fn stamp(path: &Path) -> Result<String, String> {
         .to_string())
 }
 
+/// The current modification stamp, or an empty string when the file is missing.
+/// Cheap enough to poll: one stat call, no reading.
+pub fn file_stamp(path: &str) -> Result<String, String> {
+    match fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(format!("{path}: {e}")),
+        Ok(_) => stamp(Path::new(path)),
+    }
+}
+
 pub fn read_text(path: &str) -> Result<TextFile, String> {
     let meta = match fs::metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
