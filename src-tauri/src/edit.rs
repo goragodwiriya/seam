@@ -1,4 +1,4 @@
-//! Whole-file text access for the editable (Meld-style) comparison view.
+//! Whole-file text access for the editable comparison view.
 //! The windowed engine stays read-only; this module loads files that fit
 //! comfortably in memory and writes edits back to disk.
 use serde::Serialize;

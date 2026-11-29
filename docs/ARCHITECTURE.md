@@ -16,7 +16,7 @@ Seam is a [Tauri 2](https://v2.tauri.app/) application. The Rust backend in `src
 | `src-tauri/src/desktop.rs` | Command line, single-instance socket, GTK chooser, opening files externally |
 | `src/App.tsx` | Window: menu bar, tabs, dialogs, shortcuts |
 | `src/Tab.tsx` | One comparison: picks the view, runs the comparison, footer |
-| `src/MergeEditor.tsx` | Editable two-way view (Meld style) |
+| `src/MergeEditor.tsx` | Editable two-way view |
 | `src/Merge3.tsx` | Three-way merge |
 | `src/Workspace.tsx`, `src/Editor.tsx` | Read-only windowed views on top of the Rust engine |
 | `src/Folders.tsx` | Virtualised folder tree, selection, sync, search |

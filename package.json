@@ -1,7 +1,7 @@
 {
   "name": "seam-diff",
   "version": "1.0.0",
-  "description": "Fast desktop file and folder comparison for Linux, with Meld-style editing, three-way merge and Git revisions.",
+  "description": "Fast desktop file and folder comparison for Linux, with side-by-side editing, three-way merge and Git revisions.",
   "license": "MIT",
   "author": "Goragod Wiriya",
   "homepage": "https://github.com/goragodwiriya/seam",

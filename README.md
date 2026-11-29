@@ -1,6 +1,6 @@
 # Seam
 
-**Fast file and folder comparison for Linux, with Meld-style editing.**
+**Fast file and folder comparison for Linux, with side-by-side editing.**
 
 [Website](https://goragodwiriya.github.io/seam/) · [ภาษาไทย](README.th.md) · [Download](https://github.com/goragodwiriya/seam/releases/latest) · [Changelog](CHANGELOG.md)
 
@@ -10,7 +10,7 @@ Seam compares files and folders side by side. You can edit both sides, copy chan
 
 ## Features
 
-- **Edit view in the style of Meld.** Both panes are editable. Curved links join changed blocks, and arrows copy a block across. Hold **Ctrl** to delete a block or **Shift** to insert it below the other side's block. Differences update as you type, and every action can be undone.
+- **Editable side-by-side view.** Both panes are editable. Curved links join changed blocks, and arrows copy a block across. Hold **Ctrl** to delete a block or **Shift** to insert it below the other side's block. Differences update as you type, and every action can be undone.
 - **Large files.** The read-only **Split** and **Inline** views stream any file size from a memory-mapped snapshot. A pair of 1 GiB files opens in under 2 seconds.
 - **Folder comparison.** The whole tree is shown as one list, with no pages. Seam reports scan progress and lets you cancel. Selected files and folders can be copied in either direction or moved to the Trash, either side can be synced to match the other, and you can filter by name or search file contents.
 - **Smart equality options.** Files can count as *Equivalent* when they differ only in line endings, whitespace, letter case or blank lines. A quick mode trusts equal size and modification time.

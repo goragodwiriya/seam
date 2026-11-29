@@ -435,7 +435,7 @@ export default function App() {
       items: [
         ...(
           [
-            ["edit", t("Edit (Meld style)")],
+            ["edit", t("Edit (side by side)")],
             ["split", t("Split (read-only, any size)")],
             ["inline", t("Inline (read-only)")],
             ["preview", t("Preview (images, binary)")],

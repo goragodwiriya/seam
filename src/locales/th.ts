@@ -100,7 +100,7 @@ export const th: Record<string, string> = {
     "ทิ้งการแก้ไขที่ยังไม่บันทึกใน{sides} แล้วโหลดจากดิสก์ใหม่?",
   "Drop a pair here, or choose the {which}.": "ลากคู่มาวางที่นี่ หรือเลือก{which}",
   "Edit": "แก้ไข",
-  "Edit (Meld style)": "แก้ไข (แบบ Meld)",
+  "Edit (side by side)": "แก้ไข (วางคู่กัน)",
   "Edit {name}": "แก้ไข {name}",
   "Editable comparison unavailable: {error}": "เปิดแบบแก้ไขไม่ได้: {error}",
   "Editable side-by-side comparison with block copy":

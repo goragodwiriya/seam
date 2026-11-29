@@ -377,7 +377,7 @@ export default function MergeEditor(props: Props) {
               if (!target) return;
               const lh = ed.getOption(monaco.editor.EditorOption.lineHeight);
               // The anchor slides from the top edge to the bottom edge as the
-              // pane scrolls, so both files start and end together (as Meld does).
+              // pane scrolls, so both files start and end together.
               const height = ed.getLayoutInfo().height;
               const range = Math.max(1, ed.getScrollHeight() - height);
               const anchor = height * Math.min(1, Math.max(0, e.scrollTop / range));
@@ -462,7 +462,7 @@ export default function MergeEditor(props: Props) {
     return () => observer.disconnect();
   }, [draw, ready]);
 
-  // Holding Ctrl turns the block buttons into delete, Shift into insert (as in Meld).
+  // Holding Ctrl turns the block buttons into delete, Shift into insert.
   useEffect(() => {
     // WebKitGTK reports the modifier as still held on its own keyup, so the
     // released key name decides instead of e.ctrlKey / e.shiftKey.
@@ -973,7 +973,7 @@ export default function MergeEditor(props: Props) {
   );
 }
 
-/** Bold, frameless arrows in the style of Meld's chunk actions. */
+/** Bold, frameless arrows for the block actions. */
 function BlockIcon({ mode, from }: { mode: Mode; from: Side }) {
   const flip = from === "right" ? "scale(-1 1) translate(-24 0)" : undefined;
   return (

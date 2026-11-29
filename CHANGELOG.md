@@ -5,7 +5,7 @@
 The first public release.
 
 ### Files
-- Editable two-way view in the style of Meld. It has curved links between changed blocks and arrows to copy blocks across; Ctrl deletes a block and Shift inserts one. Differences update as you type, and every action can be undone.
+- Editable two-way view with curved links between changed blocks and arrows to copy blocks across; Ctrl deletes a block and Shift inserts one. Differences update as you type, and every action can be undone.
 - Read-only Split and Inline views for files of any size, using memory-mapped snapshots and a windowed diff.
 - Diff options: whitespace (exact, trim, ignore), case, carriage returns, blank lines, and lines that match a regex.
 - Find and replace, go to line, and unified patch export.

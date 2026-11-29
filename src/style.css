@@ -889,7 +889,7 @@ footer {
   padding: 4px 18px;
 }
 
-/* Editable Meld-style comparison */
+/* Editable side-by-side comparison */
 .merge {
   position: relative;
   --merge-change: #4f86d61f;

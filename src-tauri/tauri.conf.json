@@ -60,6 +60,6 @@
     "copyright": "Copyright (c) 2026 Goragod Wiriya. MIT License.",
     "license": "MIT",
     "homepage": "https://github.com/goragodwiriya/seam",
-    "longDescription": "Seam compares files and folders side by side. Text files open in an\neditable, Meld-style view with block copy, find and replace; very large\nfiles open in a windowed read-only view. Folder comparison handles large\ntrees, content search, copy, delete and one-way sync. Seam also compares\nwith Git revisions, works as a three-way merge tool, previews images and\nbinary files, and has an English and Thai interface."
+    "longDescription": "Seam compares files and folders side by side. Text files open in an\neditable side-by-side view with block copy, find and replace; very large\nfiles open in a windowed read-only view. Folder comparison handles large\ntrees, content search, copy, delete and one-way sync. Seam also compares\nwith Git revisions, works as a three-way merge tool, previews images and\nbinary files, and has an English and Thai interface."
   }
 }

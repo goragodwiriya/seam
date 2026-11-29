@@ -70,7 +70,7 @@ function markConflicts(
   return [l, r];
 }
 
-/** Three-way merge: Local | result | Remote, as in Meld. Only the result is editable. */
+/** Three-way merge: Local | result | Remote. Only the result is editable. */
 export default function Merge3(props: {
   paths: Merge3Paths;
   active: boolean;

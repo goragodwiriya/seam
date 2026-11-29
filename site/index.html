@@ -6,14 +6,14 @@
     <title>Seam — Compare and merge files and folders on Linux</title>
     <meta
       name="description"
-      content="Seam is a fast, free file and folder comparison tool for Linux with Meld-style editing, three-way merge, Git revisions and huge-file support."
+      content="Seam is a fast, free file and folder comparison tool for Linux with side-by-side editing, three-way merge, Git revisions and huge-file support."
     />
     <meta name="theme-color" content="#101217" />
     <link rel="icon" href="images/icon.png" />
     <meta property="og:title" content="Seam — Compare and merge files and folders on Linux" />
     <meta
       property="og:description"
-      content="Meld-style editing, three-way merge, Git revisions, folder sync and gigabyte files. Free and open source."
+      content="Side-by-side editing, three-way merge, Git revisions, folder sync and gigabyte files. Free and open source."
     />
     <meta property="og:image" content="https://goragodwiriya.github.io/seam/images/edit.png" />
     <meta property="og:url" content="https://goragodwiriya.github.io/seam/" />
@@ -694,7 +694,7 @@
             See every change. <span class="grad">Keep the right one.</span>
           </h1>
           <p class="lead" data-i18n="hero.lead">
-            Seam compares and merges files and folders, with Meld-style editing, three-way merge,
+            Seam compares and merges files and folders, with side-by-side editing, three-way merge,
             Git revisions and room for gigabyte files.
           </p>
           <div class="cta">
@@ -779,7 +779,7 @@
                   <path d="M10 9c2 0 2 6 4 6" />
                 </svg>
               </div>
-              <h3 data-i18n="f.edit.t">Meld-style editing</h3>
+              <h3 data-i18n="f.edit.t">Side-by-side editing</h3>
               <p data-i18n="f.edit.d">
                 Curved links join changed blocks. Arrows copy them across; hold Ctrl to delete or
                 Shift to insert. Differences update as you type.
@@ -1105,11 +1105,11 @@ git mergetool</code></pre>
             </p>
           </details>
           <details>
-            <summary data-i18n="q4">How is it different from Meld?</summary>
+            <summary data-i18n="q4">Can it open very large files?</summary>
             <p data-i18n="a4">
-              The editing feels familiar, and Seam adds gigabyte-file support, Git revision compare,
-              folder sync with a preview, content search, image and binary previews, and a Thai
-              interface.
+              Yes. The Split and Inline views read files a window at a time from a memory-mapped
+              snapshot, so multi-gigabyte files open in seconds. The editable view handles text
+              files up to 32 MiB.
             </p>
           </details>
           <details>
@@ -1178,7 +1178,7 @@ git mergetool</code></pre>
         "hero.badge": "ฟรีและโอเพนซอร์ส · Linux",
         "hero.title": 'เห็นทุกความต่าง <span class="grad">เลือกเก็บสิ่งที่ถูก</span>',
         "hero.lead":
-          "Seam เปรียบเทียบและรวมไฟล์และโฟลเดอร์ แก้ไขได้แบบ Meld รวม 3 ทาง เทียบกับ Git และเปิดไฟล์ระดับกิกะไบต์ได้สบาย",
+          "Seam เปรียบเทียบและรวมไฟล์และโฟลเดอร์ แก้ไขได้ทั้งสองฝั่ง รวม 3 ทาง เทียบกับ Git และเปิดไฟล์ระดับกิกะไบต์ได้สบาย",
         "hero.download": "ดาวน์โหลดสำหรับ Linux",
         "hero.source": "ดูซอร์สโค้ด",
         "hero.meta":
@@ -1190,7 +1190,7 @@ git mergetool</code></pre>
         "features.eyebrow": "ความสามารถ",
         "features.title": "ครบทุกอย่างที่ต้องใช้เมื่อสองฉบับไม่ตรงกัน",
         "features.lead": "แก้ได้ทั้งสองฝั่ง คัดลอกความต่างในคลิกเดียว และมั่นใจในผลลัพธ์",
-        "f.edit.t": "แก้ไขแบบ Meld",
+        "f.edit.t": "แก้ไขคู่กันสองฝั่ง",
         "f.edit.d":
           "เส้นโค้งเชื่อมบล็อกที่ต่างกัน ลูกศรคัดลอกข้ามฝั่ง กด Ctrl เพื่อลบ Shift เพื่อแทรก ผลเปรียบเทียบอัปเดตขณะพิมพ์",
         "f.big.t": "ไฟล์ใหญ่ไม่ค้าง",
@@ -1253,8 +1253,8 @@ git mergetool</code></pre>
         "a2": "ไฟล์ .deb สำหรับ Ubuntu 24.04 และระบบตระกูลเดียวกัน เช่น Linux Mint 22 และ Pop!_OS 24.04 บน x86-64 ต้องใช้ WebKitGTK 4.1 ซึ่ง apt ติดตั้งให้อัตโนมัติ",
         "q3": "อัปเดตอย่างไร?",
         "a3": "ดาวน์โหลด .deb รุ่นใหม่จากหน้ารุ่นแล้วติดตั้งแบบเดิม การตั้งค่าของคุณยังอยู่ครบ",
-        "q4": "ต่างจาก Meld อย่างไร?",
-        "a4": "การแก้ไขให้ความรู้สึกคุ้นเคย แต่ Seam เพิ่มการเปิดไฟล์ระดับกิกะไบต์ การเทียบกับ Git การ Sync โฟลเดอร์พร้อมแผนให้ตรวจ การค้นในเนื้อหา ตัวอย่างรูปและไฟล์ไบนารี และหน้าจอภาษาไทย",
+        "q4": "เปิดไฟล์ใหญ่มาก ๆ ได้ไหม?",
+        "a4": "ได้ มุมมองแยกฝั่งและแบบรวมอ่านไฟล์ทีละช่วงจาก snapshot ที่ map เข้าหน่วยความจำ ไฟล์หลายกิกะไบต์จึงเปิดได้ในไม่กี่วินาที ส่วนมุมมองแก้ไขรองรับไฟล์ข้อความไม่เกิน 32 MiB",
         "q5": "ช่วยพัฒนาได้ไหม?",
         "a5": 'ยินดีรับรายงานปัญหา ไอเดีย และการแปลภาษา ที่ <a href="https://github.com/goragodwiriya/seam/issues">GitHub Issues</a>',
         "final.title": "พร้อมดูว่าอะไรเปลี่ยนไปหรือยัง?",
