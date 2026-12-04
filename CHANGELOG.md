@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-12-04
 
 - The folder view has a toolbar like the edit view: copy the selection to either side, move it to the Trash, open with the default app, show in the file manager, open the comparison and rescan. Buttons that cannot act on the selection are disabled.
 - A click anywhere on a folder row selects it; a double-click (or Enter) opens the file comparison, or expands and collapses a folder.

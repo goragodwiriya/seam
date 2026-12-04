@@ -1,3 +1,14 @@
+seam (1.2.0) unstable; urgency=medium
+
+  * Folder view toolbar: copy, delete, open with the default app, show in the
+    file manager, open the comparison and rescan, enabled per selection.
+  * A click selects a folder row; a double-click or Enter opens it.
+  * Folder view state and open tabs are kept for the session.
+  * Close all tabs except folder comparisons.
+  * See CHANGELOG.md in the source for details.
+
+ -- Goragod Wiriya <2264492+goragodwiriya@users.noreply.github.com>  Fri, 04 Dec 2026 11:00:00 +0700
+
 seam (1.1.0) unstable; urgency=medium
 
   * Files open on their first difference; a blue bar shows when both match.

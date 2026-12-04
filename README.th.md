@@ -30,7 +30,7 @@ Seam เปรียบเทียบไฟล์และโฟลเดอร
 ดาวน์โหลด `Seam_<version>_amd64.deb` จาก [รุ่นล่าสุด](https://github.com/goragodwiriya/seam/releases/latest) แล้วติดตั้ง แพ็กเกจนี้สำหรับ Ubuntu 24.04 และระบบที่สร้างจาก Ubuntu 24.04 (Linux Mint 22, Pop!_OS 24.04 ฯลฯ) บน x86-64 และต้องมี WebKitGTK 4.1
 
 ```bash
-sudo apt install ./Seam_1.1.0_amd64.deb
+sudo apt install ./Seam_1.2.0_amd64.deb
 ```
 
 เปิด **Seam** จากเมนูแอปพลิเคชัน หรือสั่งจาก Terminal
