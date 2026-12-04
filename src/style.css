@@ -740,8 +740,10 @@ footer {
 .tree-name svg.lucide-folder-open {
   color: var(--accent);
 }
-.file-link:hover span {
-  text-decoration: underline;
+/* A click anywhere on a row selects it; a double-click opens it, so text is not selectable. */
+.folder-list .paired-tree tbody {
+  user-select: none;
+  cursor: default;
 }
 .tree-row:hover td {
   background: var(--hover);
@@ -1450,6 +1452,11 @@ main.compact .actions {
   color: var(--red);
   background: var(--bar);
   border-bottom: 1px solid var(--border);
+}
+
+/* Folder toolbar: same layout as the edit view, acting on the selected rows. */
+.folder-toolbar .square.danger:not(:disabled) {
+  color: var(--red);
 }
 
 /* Folder name filter */

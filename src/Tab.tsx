@@ -28,7 +28,7 @@ import {
   type Side,
 } from "./protocol";
 import Workspace from "./Workspace";
-import Folders, { freshMemory, type FolderHandle } from "./Folders";
+import Folders, { freshMemory, sessionMemory, type FolderHandle } from "./Folders";
 import type { MergeHandle, MergeStats } from "./MergeEditor";
 import type { Merge3Paths } from "./Merge3";
 import type { Prefs } from "./prefs";
@@ -70,6 +70,10 @@ export interface TabInfo {
   /** An open file was deleted by another program. */
   deleted: boolean;
   labels?: Partial<Record<Side, string>>;
+  /** The pair opens as files even when one side is missing. */
+  files: boolean;
+  /** The folder tab and path this file pair came from. */
+  origin?: { tab: number; path: string };
 }
 /** Commands the window menus run on the visible tab. */
 export interface TabCommands {
@@ -188,7 +192,7 @@ export default function Tab(props: Props) {
       setExtras(more);
       extrasRef.current = more;
       setDeleted(false);
-      folderMemory.current = freshMemory();
+      folderMemory.current = sessionMemory(id, pair);
       setFilePair(files);
       setBinary(false);
       if (files && view !== "preview") setView("edit");
@@ -255,6 +259,8 @@ export default function Tab(props: Props) {
       three: !!extras.three,
       deleted,
       labels: extras.labels,
+      files: filePair,
+      origin: extras.origin,
     });
   });
   useEffect(() => {

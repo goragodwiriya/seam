@@ -39,6 +39,7 @@ export const th: Record<string, string> = {
   "Click to choose a folder…": "คลิกเพื่อเลือกโฟลเดอร์…",
   "Close": "ปิด",
   "Close (Esc)": "ปิด (Esc)",
+  "Close all except folder comparisons": "ปิดทุกแท็บ ยกเว้นการเปรียบเทียบโฟลเดอร์",
   "Close filter": "ปิดตัวกรอง",
   "Close filters": "ปิดตัวกรอง",
   "Close preferences": "ปิดการตั้งค่า",
@@ -76,6 +77,7 @@ export const th: Record<string, string> = {
   "Copy new": "คัดลอกรายการใหม่",
   "Copy selection to left": "คัดลอกที่เลือกไปฝั่งซ้าย",
   "Copy selection to right": "คัดลอกที่เลือกไปฝั่งขวา",
+  "Copy the selection to {side}": "คัดลอกรายการที่เลือกไป{side}",
   "Copy to {side}": "คัดลอกไป{side}",
   "Copy {items} from {from} to {to}?\n\nExisting files in {to} are overwritten and folders are merged. Excluded names are skipped.":
     "คัดลอก {items} จาก{from}ไป{to}?\n\nไฟล์ที่มีอยู่แล้วใน{to}จะถูกเขียนทับ โฟลเดอร์จะถูกรวมเข้าด้วยกัน และข้ามชื่อที่ตั้งให้ตัดออก",
@@ -90,6 +92,7 @@ export const th: Record<string, string> = {
   "Delete permanently": "ลบถาวร",
   "Delete selection on left…": "ลบที่เลือกในฝั่งซ้าย…",
   "Delete selection on right…": "ลบที่เลือกในฝั่งขวา…",
+  "Delete the selection in {side}…": "ลบรายการที่เลือกใน{side}…",
   "Delete this block from {side} (Ctrl)": "ลบบล็อกนี้ออกจาก{side} (Ctrl)",
   "Delete {what} in {side}…": "ลบ{what}ใน{side}…",
   "Deleted by another program. Saving creates the file again.":
@@ -106,6 +109,8 @@ export const th: Record<string, string> = {
   "Discard unsaved edits in {sides} and reload from disk?":
     "ทิ้งการแก้ไขที่ยังไม่บันทึกใน{sides} แล้วโหลดจากดิสก์ใหม่?",
   "Don't save": "ไม่บันทึก",
+  "Double-click to open against an empty file": "ดับเบิลคลิกเพื่อเปิดเทียบกับไฟล์ว่าง",
+  "Double-click to open the file diff": "ดับเบิลคลิกเพื่อเปิดเทียบไฟล์",
   "Drop a pair here, or choose the {which}.": "ลากคู่มาวางที่นี่ หรือเลือก{which}",
   "Edit": "แก้ไข",
   "Edit (side by side)": "แก้ไข (วางคู่กัน)",
@@ -214,9 +219,8 @@ export const th: Record<string, string> = {
   "OK": "ตกลง",
   "OS metadata": "ไฟล์ข้อมูลของระบบ",
   "Only valid UTF-8 text can be edited": "แก้ไขได้เฉพาะข้อความ UTF-8 ที่ถูกต้อง",
-  "Open against an empty file": "เปิดเทียบกับไฟล์ว่าง",
   "Open comparison": "เปิดการเปรียบเทียบ",
-  "Open file diff": "เปิดเทียบไฟล์",
+  "Open comparison (Enter, double-click)": "เปิดการเปรียบเทียบ (Enter, ดับเบิลคลิก)",
   "Open files": "ไฟล์ที่เปิดอยู่",
   "Open files or folders to compare": "เปิดไฟล์หรือโฟลเดอร์เพื่อเปรียบเทียบ",
   "Open files…": "เปิดไฟล์…",
@@ -224,6 +228,7 @@ export const th: Record<string, string> = {
   "Open merge": "เปิดการรวม",
   "Open read-only view": "เปิดแบบอ่านอย่างเดียว",
   "Open with default app": "เปิดด้วยแอปเริ่มต้น",
+  "Open with default app ({side})": "เปิดด้วยแอปเริ่มต้น ({side})",
   "Open {side} file": "เปิดไฟล์{side}",
   "Open {side} folder": "เปิดโฟลเดอร์{side}",
   "Open {which}": "เปิด{which}",
@@ -258,6 +263,7 @@ export const th: Record<string, string> = {
   "Recent commits touching this path": "commit ล่าสุดที่แก้พาธนี้",
   "Redo": "ทำซ้ำ",
   "Refresh": "เปรียบเทียบใหม่",
+  "Refresh (F5)": "เปรียบเทียบใหม่ (F5)",
   "Regex": "Regex",
   "Reload files without unsaved edits automatically": "โหลดไฟล์ที่ไม่มีงานค้างใหม่อัตโนมัติ",
   "Reload from disk": "โหลดจากดิสก์ใหม่",
@@ -308,6 +314,7 @@ export const th: Record<string, string> = {
   "Select {path}": "เลือก {path}",
   "Show": "แสดง",
   "Show in file manager": "เปิดในตัวจัดการไฟล์",
+  "Show in file manager ({side})": "เปิดในตัวจัดการไฟล์ ({side})",
   "Show in results": "แสดงในผลลัพธ์",
   "Show preview": "แสดงตัวอย่าง",
   "Show range": "แสดงช่วง",
@@ -417,6 +424,8 @@ export const th: Record<string, string> = {
   "{n} selected items": "{n} รายการที่เลือก",
   "{n} tab(s) have unsaved changes. Close Seam anyway?":
     "มี {n} แท็บที่ยังไม่บันทึก จะปิด Seam หรือไม่?",
+  "{n} tab(s) have unsaved changes. Close them anyway?":
+    "มี {n} แท็บที่ยังไม่บันทึก จะปิดเลยหรือไม่?",
   "{n} unreadable": "อ่านไม่ได้ {n}",
   "{path}\n\nwas deleted by another program after you opened it. Saving creates it again with your version. Folders above it are created if needed.":
     "{path}\n\nถูกลบโดยโปรแกรมอื่นหลังจากคุณเปิด การบันทึกจะสร้างไฟล์ขึ้นใหม่ด้วยฉบับของคุณ และสร้างโฟลเดอร์ที่จำเป็นให้",

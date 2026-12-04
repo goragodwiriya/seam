@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The folder view has a toolbar like the edit view: copy the selection to either side, move it to the Trash, open with the default app, show in the file manager, open the comparison and rescan. Buttons that cannot act on the selection are disabled.
+- A click anywhere on a folder row selects it; a double-click (or Enter) opens the file comparison, or expands and collapses a folder.
+- Collapsed folders, scroll position, selection and the name filter of each folder tab, and the open tabs themselves, are kept for the session: a rescan or a reload of the window no longer resets them.
+- New button and File menu item: close all tabs except folder comparisons.
+
 ## 1.1.0 — 2026-11-29
 
 - Files open on their first difference, in every view including three-way merge.

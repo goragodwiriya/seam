@@ -64,9 +64,10 @@ seam docs/demo/merge/local.js docs/demo/merge/base.js docs/demo/merge/remote.js
 
 ### Folders
 
-- **File → Open folders…** (Ctrl+Shift+O). Entries are matched by relative path. Click a file to open it in a new tab. A file that exists on only one side opens against an empty file, so you can copy it across right away.
+- **File → Open folders…** (Ctrl+Shift+O). Entries are matched by relative path. Click anywhere on a row to select it; double-click a file (or press Enter) to open it in a new tab. A file that exists on only one side opens against an empty file, so you can copy it across right away.
 - **Folder → Show** chooses which statuses are listed (Identical, Changed, Left only, …).
-- To act on entries, select rows (Ctrl/Shift-click, or Ctrl+A) and use the **Folder** menu or the right-click menu. You can copy to either side, move to the Trash, open with the default application, show in the file manager, or compare with Git.
+- To act on entries, select rows (Ctrl/Shift-click, or Ctrl+A) and use the toolbar above the list, the **Folder** menu or the right-click menu. You can copy to either side, move to the Trash, open with the default application, show in the file manager, or compare with Git. Toolbar buttons that cannot act on the selection are disabled.
+- Collapsed folders, the scroll position, the selection and the name filter survive a rescan and a reload of the window; they are kept until Seam quits.
 - **Folder → Sync …** shows a plan (new, overwritten and deleted entries) before it writes anything.
 - **Ctrl+F** filters names, and **Ctrl+Shift+F** searches file contents (plain text or regex).
 - **Folder → Folder filters…** excludes names and paths such as `.git`, `node_modules` or `*.log`.
@@ -99,7 +100,7 @@ In merge-tool mode, Seam applies every non-conflicting change, marks conflicts i
 
 Seam runs as a single window. Comparisons opened later, from the file manager, the terminal or the folder view, appear as new tabs:
 
-- **Ctrl+T** opens a new tab, and **Ctrl+W** (or a middle-click) closes one.
+- **Ctrl+T** opens a new tab, and **Ctrl+W** (or a middle-click) closes one. The button next to **+** (or **File → Close all except folder comparisons**) closes every file tab and keeps the folder comparisons.
 - **Ctrl+Tab** switches tabs.
 - Set `SEAM_NEW_INSTANCE=1` to force a separate window.
 

@@ -5,10 +5,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { homeDir } from "@tauri-apps/api/path";
 import { listen } from "@tauri-apps/api/event";
-import { FileDiff, Folder, Plus, X } from "lucide-react";
+import { CopyX, FileDiff, Folder, Plus, X } from "lucide-react";
 import { api, type Paths, type Side, type Theme } from "./protocol";
 import { MenuBar, type MenuDef } from "./Menu";
 import FolderFilters, { patterns, readFilters } from "./FolderFilters";
+import { forgetMemory } from "./Folders";
 import Preferences from "./Preferences";
 import { GitDialog, MergeDialog } from "./Dialogs";
 import { readPrefs, savePrefs, type Prefs } from "./prefs";
@@ -40,14 +41,56 @@ const blank = (id: number, request?: TabRequest): TabState => ({
   selected: 0,
   three: false,
   deleted: false,
+  files: false,
 });
+/** Tabs as stored for this session, so a reload of the window brings them back. */
+interface StoredTab {
+  id: number;
+  paths: Paths;
+  files: boolean;
+  origin?: { tab: number; path: string };
+}
+const SESSION_KEY = "seam.tabs";
+function restoreSession(): { tabs: TabState[]; active: number; seq: number } | undefined {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "null");
+    const list: StoredTab[] = Array.isArray(raw?.tabs) ? raw.tabs : [];
+    if (!list.length) return undefined;
+    let seq = 0;
+    const tabs = list.map((x) =>
+      blank(
+        x.id,
+        x.paths.left || x.paths.right
+          ? { seq: ++seq, kind: "pair", paths: x.paths, files: x.files, origin: x.origin }
+          : undefined,
+      ),
+    );
+    const active = tabs.some((x) => x.id === raw.active) ? raw.active : tabs[0].id;
+    return { tabs, active, seq };
+  } catch {
+    return undefined;
+  }
+}
+function storeSession(tabs: TabState[], active: number) {
+  // Three-way merges and Git revisions open temporary files: they are not brought back.
+  const kept: StoredTab[] = tabs
+    .filter((x) => !x.three && !x.labels?.left)
+    .map((x) => ({ id: x.id, paths: x.paths, files: x.files, origin: x.origin }));
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ tabs: kept, active }));
+  } catch {
+    /* ignore */
+  }
+}
 const sameInfo = (x: TabInfo, i: TabInfo) =>
   x.paths.left === i.paths.left &&
   x.paths.right === i.paths.right &&
   x.labels?.left === i.labels?.left &&
-  (["dirty", "folder", "kind", "view", "editing", "selected", "three", "deleted"] as const).every(
-    (k) => x[k] === i[k],
-  );
+  x.origin?.tab === i.origin?.tab &&
+  x.origin?.path === i.origin?.path &&
+  (
+    ["dirty", "folder", "kind", "view", "editing", "selected", "three", "deleted", "files"] as const
+  ).every((k) => x[k] === i[k]);
 function title(paths: Paths, x?: { three: boolean; labels?: Partial<Record<Side, string>> }) {
   if (x?.three) return t("Merge {name}", { name: basename(paths.right) });
   if (x?.labels?.left) return basename(paths.right) + " ↔ " + x.labels.left.split(" · ")[0];
@@ -103,15 +146,17 @@ export default function App() {
           .slice(0, 8)
       : [];
   });
-  const [tabs, setTabs] = useState<TabState[]>(() => [blank(1)]);
-  const [active, setActive] = useState(1);
+  const [restored] = useState(restoreSession);
+  const [tabs, setTabs] = useState<TabState[]>(() => restored?.tabs ?? [blank(1)]);
+  const [active, setActive] = useState(restored?.active ?? 1);
   const [hover, setHover] = useState<Side>();
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
   const activeRef = useRef(active);
   activeRef.current = active;
-  const nextId = useRef(2);
-  const seq = useRef(0);
+  const nextId = useRef(restored ? Math.max(...restored.tabs.map((x) => x.id)) + 1 : 2);
+  const seq = useRef(restored?.seq ?? 0);
+  useEffect(() => storeSession(tabs, active), [tabs, active]);
 
   const request = useCallback(
     (id: number, r: TabRequestBody) =>
@@ -164,12 +209,42 @@ export default function App() {
     )
       return;
     if (native) void api.clear(id).catch(() => {});
+    forgetMemory(id);
     const list = tabsRef.current;
     const index = list.findIndex((x) => x.id === id);
     let rest = list.filter((x) => x.id !== id);
     if (!rest.length) rest = [blank(nextId.current++)];
     setTabs(rest);
     if (activeRef.current === id) setActive(rest[Math.min(index, rest.length - 1)].id);
+  }, []);
+  /** Closes every tab that is not a folder comparison; one question covers unsaved edits. */
+  const closeExceptFolders = useCallback(async () => {
+    const closing = tabsRef.current.filter((x) => x.kind !== "folder");
+    if (!closing.length) return;
+    const unsaved = closing.filter((x) => x.dirty).length;
+    if (
+      unsaved &&
+      !(await ask(t("{n} tab(s) have unsaved changes. Close them anyway?", { n: unsaved }), {
+        title: t("Unsaved changes"),
+        kind: "warning",
+        okLabel: t("Close without saving"),
+        cancelLabel: t("Cancel"),
+      }).catch(() => false))
+    )
+      return;
+    const ids = new Set(closing.map((x) => x.id));
+    for (const id of ids) {
+      if (native) void api.clear(id).catch(() => {});
+      forgetMemory(id);
+    }
+    let rest = tabsRef.current.filter((x) => !ids.has(x.id));
+    if (!rest.length) rest = [blank(nextId.current++)];
+    setTabs(rest);
+    if (ids.has(activeRef.current)) {
+      // Go back to the folder the active file came from, when it is still open.
+      const from = tabsRef.current.find((x) => x.id === activeRef.current)?.origin?.tab;
+      setActive(rest.find((x) => x.id === from)?.id ?? rest[0].id);
+    }
   }, []);
   const onInfo = useCallback((id: number, info: TabInfo) => {
     // Tabs report after every render; only a real change may update state.
@@ -205,7 +280,8 @@ export default function App() {
       else if (p[0]) openPaths(pair(p));
     };
     void Promise.all([api.launch(), api.launchOutput()])
-      .then(([p, output]) => alive && launch(p, output))
+      // After a reload the restored tabs already hold what was opened at launch.
+      .then(([p, output]) => alive && !restored && launch(p, output))
       .catch(() => {});
     // Later launches (file manager actions, GTK open buttons) arrive here.
     const opened = listen<string[]>("open-paths", ({ payload }) => {
@@ -334,6 +410,9 @@ export default function App() {
     else document.title = windowTitle;
   }, [windowTitle]);
   const cmd = () => commands.current[active];
+  const canCloseOthers = tabs.some(
+    (x) => x.kind !== "folder" && (tabs.length > 1 || x.kind !== "empty"),
+  );
   const merge = () => cmd()?.merge();
   const folder = () => cmd()?.folder();
   const isFile = tab?.kind === "file";
@@ -398,6 +477,11 @@ export default function App() {
         { label: t("Reload from disk"), disabled: !editing, run: () => cmd()?.reload() },
         "-",
         { label: t("Close tab"), shortcut: "Ctrl+W", run: () => void closeTab(active) },
+        {
+          label: t("Close all except folder comparisons"),
+          disabled: !canCloseOthers,
+          run: () => void closeExceptFolders(),
+        },
         {
           label: t("Quit"),
           shortcut: "Ctrl+Q",
@@ -678,6 +762,15 @@ export default function App() {
             onClick={newTab}
           >
             <Plus size={15} />
+          </button>
+          <button
+            className="square tab-new"
+            title={t("Close all except folder comparisons")}
+            aria-label={t("Close all except folder comparisons")}
+            disabled={!canCloseOthers}
+            onClick={() => void closeExceptFolders()}
+          >
+            <CopyX size={15} />
           </button>
         </nav>
       </header>

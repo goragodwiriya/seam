@@ -2,13 +2,20 @@ import { lang, t, tDetail, tError } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import {
+  ArrowLeft,
+  ArrowRight,
   ChevronDown,
   ChevronRight,
+  ExternalLink,
   File,
+  FileDiff,
   Folder,
   FolderOpen,
+  FolderSearch,
   Link2,
+  RotateCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { ContextMenu, type MenuItem } from "./Menu";
@@ -25,19 +32,82 @@ import {
 import { statusNames } from "./FolderFilters";
 import { sideName } from "./util";
 
-/** Which sides a selected entry exists on. */
-export type Picked = Record<Side, boolean>;
-/** View state kept by the tab so a rescan does not lose it. */
+/** Which sides a selected entry exists on, and whether it opens as a file pair. */
+export type Picked = Record<Side, boolean> & { open?: boolean };
+/** The filter bar as the user left it. */
+interface FilterMemory {
+  open: boolean;
+  mode: "names" | "contents";
+  query: string;
+  needle: string;
+  regex: boolean;
+  caseSensitive: boolean;
+}
+/** View state kept by the tab so a rescan, or a reload of the window, does not lose it. */
 export interface FolderMemory {
   collapsed: string[];
   scrollTop: number;
   selected: Map<string, Picked>;
+  filter: FilterMemory;
+  /** Writes the state to the session store, if this memory has one. */
+  save: () => void;
 }
 export const freshMemory = (): FolderMemory => ({
   collapsed: [],
   scrollTop: 0,
   selected: new Map(),
+  filter: { open: false, mode: "names", query: "", needle: "", regex: false, caseSensitive: false },
+  save: () => {},
 });
+const memoryKey = (tab: number) => "seam.folder." + tab;
+/**
+ * Memory for folder tab `tab` showing `pair`, backed by sessionStorage: it survives a
+ * reload of the window but not a restart of the app.
+ */
+export function sessionMemory(tab: number, pair: Paths): FolderMemory {
+  const key = memoryKey(tab);
+  const memory = freshMemory();
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (raw && raw.left === pair.left && raw.right === pair.right) {
+      if (Array.isArray(raw.collapsed)) memory.collapsed = raw.collapsed;
+      if (typeof raw.scrollTop === "number") memory.scrollTop = raw.scrollTop;
+      if (Array.isArray(raw.selected)) memory.selected = new Map(raw.selected);
+      memory.filter = { ...memory.filter, ...raw.filter };
+    }
+  } catch {
+    /* A damaged entry starts fresh. */
+  }
+  let timer = 0;
+  memory.save = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      try {
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({
+            left: pair.left,
+            right: pair.right,
+            collapsed: memory.collapsed,
+            scrollTop: memory.scrollTop,
+            selected: [...memory.selected],
+            filter: memory.filter,
+          }),
+        );
+      } catch {
+        /* Storage full: the state still lives for this page. */
+      }
+    }, 200);
+  };
+  return memory;
+}
+export function forgetMemory(tab: number) {
+  try {
+    sessionStorage.removeItem(memoryKey(tab));
+  } catch {
+    /* ignore */
+  }
+}
 /** Commands the window menus call on the visible folder view. */
 export interface FolderHandle {
   copy: (from: Side) => void;
@@ -90,13 +160,11 @@ function SideCells({
   side,
   closed,
   toggle,
-  open,
 }: {
   entry: FolderEntry;
   side: Side;
   closed: boolean;
   toggle: () => void;
-  open: () => void;
 }) {
   const item = entry[side];
   if (!item)
@@ -135,25 +203,20 @@ function SideCells({
           ) : (
             <span className="tree-spacer" />
           )}
-          {entry.canOpen ? (
-            <button
-              className="tree-name file-link"
-              title={
-                (entry.left && entry.right
-                  ? t("Open file diff")
-                  : t("Open against an empty file")) +
-                " · " +
-                entry.path
-              }
-              onClick={open}
-            >
-              {content}
-            </button>
-          ) : (
-            <span className="tree-name" title={entry.path}>
-              {content}
-            </span>
-          )}
+          <span
+            className={"tree-name" + (entry.canOpen ? " file-link" : "")}
+            title={
+              entry.path +
+              (entry.canOpen
+                ? " · " +
+                  (entry.left && entry.right
+                    ? t("Double-click to open the file diff")
+                    : t("Double-click to open against an empty file"))
+                : "")
+            }
+          >
+            {content}
+          </span>
         </div>
       </td>
       <td
@@ -199,19 +262,27 @@ export default function Folders({
   /** Compare a path with a Git revision. */
   onGit: (path: string) => void;
 }) {
-  const [searchMode, setSearchMode] = useState<"names" | "contents">("names");
-  const [needle, setNeedle] = useState("");
-  const [searchOpts, setSearchOpts] = useState({ regex: false, caseSensitive: false });
+  const [searchMode, setSearchMode] = useState(memory.filter.mode);
+  const [needle, setNeedle] = useState(memory.filter.needle);
+  const [searchOpts, setSearchOpts] = useState({
+    regex: memory.filter.regex,
+    caseSensitive: memory.filter.caseSensitive,
+  });
   const [found, setFound] = useState<{ needle: string; count: number; gen: number }>();
   const [searching, setSearching] = useState(false);
   const [sync, setSync] = useState<{ from: Side; deleteExtra: boolean; plan?: SyncPlan }>();
-  const [query, setQuery] = useState("");
-  const [filterOpen, setFilterOpen] = useState(false);
+  const [query, setQuery] = useState(memory.filter.query);
+  const [filterOpen, setFilterOpen] = useState(memory.filter.open);
+  useEffect(() => {
+    memory.filter = { open: filterOpen, mode: searchMode, query, needle, ...searchOpts };
+    memory.save();
+  }, [filterOpen, searchMode, query, needle, searchOpts]);
   const filterInput = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; entry: FolderEntry }>();
   const [selected, setSelectedState] = useState(memory.selected);
   const setSelected = (next: Map<string, Picked>) => {
     memory.selected = next;
+    memory.save();
     setSelectedState(next);
   };
   const [collapsed, setCollapsedState] = useState(memory.collapsed);
@@ -282,6 +353,7 @@ export default function Folders({
       const el = list.current;
       if (!el) return;
       memory.scrollTop = el.scrollTop;
+      memory.save();
       setView({ top: el.scrollTop, height: el.clientHeight });
     });
   };
@@ -292,6 +364,7 @@ export default function Folders({
       ? collapsed.filter((x) => x !== path)
       : [...collapsed, path];
     memory.collapsed = next;
+    memory.save();
     setCollapsedState(next);
   }
   const pairOf = (path: string) => {
@@ -301,7 +374,11 @@ export default function Folders({
   function open(path: string) {
     onOpen(pairOf(path), true, path);
   }
-  const picked = (e: FolderEntry): Picked => ({ left: !!e.left, right: !!e.right });
+  const picked = (e: FolderEntry): Picked => ({
+    left: !!e.left,
+    right: !!e.right,
+    open: e.canOpen,
+  });
   /** Rows [a, b], from the cache when loaded, otherwise fetched. */
   const rowsBetween = useCallback(
     async (a: number, b: number) => {
@@ -626,6 +703,103 @@ export default function Folders({
     ];
   }
 
+  // What the toolbar can do with the current selection.
+  const chosen = [...selected];
+  const single = chosen.length === 1 ? chosen[0] : undefined;
+  const onSide = (side: Side) => chosen.some(([, p]) => p[side]);
+  const openSide = (side: Side, reveal: boolean) => {
+    if (!single) return;
+    const path = paths[side].replace(/\/$/, "") + "/" + single[0];
+    void api.openExternal(path, reveal).catch((e) => setError(String(e)));
+  };
+  const toolbar = (
+    <div className="merge-heads toolbar folder-toolbar">
+      {(["left", "right"] as const).map((side) => {
+        const to: Side = side === "left" ? "right" : "left";
+        const where = { side: sideName[side] };
+        const tool = (
+          key: string,
+          label: string,
+          disabled: boolean,
+          run: () => void,
+          icon: JSX.Element,
+          danger = false,
+        ) => (
+          <button
+            key={key}
+            className={"square" + (danger ? " danger" : "")}
+            disabled={disabled}
+            title={label}
+            aria-label={label}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={run}
+          >
+            {icon}
+          </button>
+        );
+        const items = [
+          tool(
+            "reveal",
+            t("Show in file manager ({side})", where),
+            !single?.[1][side],
+            () => openSide(side, true),
+            <FolderSearch size={15} />,
+          ),
+          tool(
+            "external",
+            t("Open with default app ({side})", where),
+            !single?.[1][side],
+            () => openSide(side, false),
+            <ExternalLink size={15} />,
+          ),
+          tool(
+            "delete",
+            t("Delete the selection in {side}…", where),
+            !!working || !onSide(side),
+            () => void remove(side),
+            <Trash2 size={15} />,
+            true,
+          ),
+          tool(
+            "copy",
+            t("Copy the selection to {side}", { side: sideName[to] }),
+            !!working || !onSide(side),
+            () => void copy(side),
+            side === "left" ? <ArrowRight size={15} /> : <ArrowLeft size={15} />,
+          ),
+        ];
+        // Mirrored, so the copy buttons sit next to the middle.
+        return (
+          <div className={"merge-group " + side} key={side}>
+            {side === "left" ? items : items.reverse()}
+          </div>
+        );
+      })}
+      <div className="merge-nav">
+        <button
+          className="square"
+          disabled={!single?.[1].open}
+          title={t("Open comparison (Enter, double-click)")}
+          aria-label={t("Open comparison")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => single && open(single[0])}
+        >
+          <FileDiff size={15} />
+        </button>
+        <button
+          className="square"
+          disabled={refreshing || !!working}
+          title={t("Refresh (F5)")}
+          aria-label={t("Refresh")}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={refresh}
+        >
+          <RotateCw size={15} />
+        </button>
+      </div>
+    </div>
+  );
+
   const rows: JSX.Element[] = [];
   for (let index = first; index < last; index++) {
     const entry = rowAt(index);
@@ -641,7 +815,6 @@ export default function Folders({
       entry,
       closed: collapsed.includes(entry.path),
       toggle: () => toggle(entry.path),
-      open: () => open(entry.path),
     };
     const isSelected = selected.has(entry.path);
     rows.push(
@@ -660,6 +833,12 @@ export default function Folders({
         onClick={(e) => {
           if ((e.target as Element).closest("button, input, a")) return;
           void pick(index, e);
+        }}
+        onDoubleClick={(e) => {
+          if ((e.target as Element).closest("button, input, a")) return;
+          window.getSelection()?.removeAllRanges();
+          if (entry.canOpen) open(entry.path);
+          else if (entry.expandable) toggle(entry.path);
         }}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -686,6 +865,7 @@ export default function Folders({
   }
   return (
     <section className="folder-results">
+      {toolbar}
       {filterOpen && (
         <div className="folder-filter">
           <div className="mode small" role="group" aria-label={t("Search in")}>
@@ -783,7 +963,10 @@ export default function Folders({
         onScroll={onScroll}
         onKeyDown={(e) => {
           if (e.key === "Escape") setSelected(new Map());
-          else if (e.key === "Delete" && selected.size) {
+          else if (e.key === "Enter" && single?.[1].open) {
+            e.preventDefault();
+            open(single[0]);
+          } else if (e.key === "Delete" && selected.size) {
             e.preventDefault();
             const sides = [...selected.values()];
             void remove(sides.some((p) => p.left) ? "left" : "right");
