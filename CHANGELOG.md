@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In the folder view, an entry that exists on one side only also shows its name on the other side, faded and struck through, so both halves keep the same tree shape.
+
 ## 1.2.0 — 2026-12-04
 
 - The folder view has a toolbar like the edit view: copy the selection to either side, move it to the Trash, open with the default app, show in the file manager, open the comparison and rescan. Buttons that cannot act on the selection are disabled.

@@ -166,17 +166,11 @@ function SideCells({
   closed: boolean;
   toggle: () => void;
 }) {
-  const item = entry[side];
-  if (!item)
-    return (
-      <td
-        className={"missing" + (side === "right" ? " side-start" : "")}
-        colSpan={3}
-        aria-label={"Absent on " + side}
-      >
-        —
-      </td>
-    );
+  // An entry missing on this side shows the other side's name, struck through and faded,
+  // so both halves keep the same tree shape (as Meld does).
+  const own = entry[side];
+  const item = own ?? entry[side === "left" ? "right" : "left"]!;
+  const ghost = !own;
   const parts = entry.path.split("/");
   const isFolder = item.kind === "folder";
   const Icon = isFolder ? (closed ? Folder : FolderOpen) : item.kind === "link" ? Link2 : File;
@@ -189,11 +183,17 @@ function SideCells({
   );
   return (
     <>
-      <td className={"tree-cell" + (side === "right" ? " side-start" : "")}>
+      <td
+        className={
+          "tree-cell" + (side === "right" ? " side-start" : "") + (ghost ? " missing" : "")
+        }
+        aria-label={ghost ? t("Absent on {side}", { side: sideName[side] }) : undefined}
+      >
         <div style={{ paddingLeft: Math.min(parts.length - 1, 6) * 11 }}>
           {isFolder && entry.expandable ? (
             <button
               className="tree-toggle"
+              tabIndex={ghost ? -1 : undefined}
               aria-label={t(closed ? "Expand {path}" : "Collapse {path}", { path: entry.path })}
               aria-expanded={!closed}
               onClick={toggle}
@@ -219,18 +219,29 @@ function SideCells({
           </span>
         </div>
       </td>
-      <td
-        className="tree-size"
-        title={item.size === null ? undefined : t("{n} bytes", { n: item.size })}
-      >
-        {size(item.size)}
-      </td>
-      <td
-        className="tree-date"
-        title={item.modifiedMs === null ? undefined : new Date(item.modifiedMs).toLocaleString()}
-      >
-        {item.modifiedMs === null ? "—" : formatDate(item.modifiedMs)}
-      </td>
+      {ghost ? (
+        <>
+          <td className="tree-size missing" />
+          <td className="tree-date missing" />
+        </>
+      ) : (
+        <>
+          <td
+            className="tree-size"
+            title={item.size === null ? undefined : t("{n} bytes", { n: item.size })}
+          >
+            {size(item.size)}
+          </td>
+          <td
+            className="tree-date"
+            title={
+              item.modifiedMs === null ? undefined : new Date(item.modifiedMs).toLocaleString()
+            }
+          >
+            {item.modifiedMs === null ? "—" : formatDate(item.modifiedMs)}
+          </td>
+        </>
+      )}
     </>
   );
 }

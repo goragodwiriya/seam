@@ -3,6 +3,7 @@ export const th: Record<string, string> = {
   " and ": " และ ",
   "(optional)": "(ไม่บังคับ)",
   "A file in this tab was deleted on disk": "มีไฟล์ในแท็บนี้ถูกลบออกจากดิสก์",
+  "Absent on {side}": "ไม่มีใน{side}",
   "Add rule": "เพิ่มกฎ",
   "Add this block below the result's block (Shift)": "เพิ่มบล็อกนี้ต่อท้ายบล็อกในผลรวม (Shift)",
   "All entries excluded": "ทุกรายการถูกตัดออก",
