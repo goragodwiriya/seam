@@ -763,23 +763,15 @@ footer {
 .tree-row.rightOnly .tree-name {
   color: var(--green);
 }
-.missing {
-  color: var(--muted);
-  background: var(--panel);
-  text-align: center !important;
-}
 /* An entry absent on one side: the other side's name, faded and struck through. */
-.paired-tree .tree-cell.missing {
-  text-align: left !important;
-}
-.tree-row .tree-cell.missing .tree-name {
+.tree-row .tree-cell.absent .tree-name {
   color: var(--muted);
   opacity: 0.6;
 }
-.tree-row .tree-cell.missing .tree-name svg {
+.tree-row .tree-cell.absent .tree-name svg {
   color: inherit;
 }
-.tree-row .tree-cell.missing .tree-name span {
+.tree-row .tree-cell.absent .tree-name span {
   text-decoration: line-through;
 }
 .filters-dialog {

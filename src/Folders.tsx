@@ -184,9 +184,7 @@ function SideCells({
   return (
     <>
       <td
-        className={
-          "tree-cell" + (side === "right" ? " side-start" : "") + (ghost ? " missing" : "")
-        }
+        className={"tree-cell" + (side === "right" ? " side-start" : "") + (ghost ? " absent" : "")}
         aria-label={ghost ? t("Absent on {side}", { side: sideName[side] }) : undefined}
       >
         <div style={{ paddingLeft: Math.min(parts.length - 1, 6) * 11 }}>
@@ -221,8 +219,8 @@ function SideCells({
       </td>
       {ghost ? (
         <>
-          <td className="tree-size missing" />
-          <td className="tree-date missing" />
+          <td className="tree-size" />
+          <td className="tree-date" />
         </>
       ) : (
         <>

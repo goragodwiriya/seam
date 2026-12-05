@@ -1,6 +1,6 @@
 {
   "name": "seam-diff",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Fast desktop file and folder comparison for Linux, with side-by-side editing, three-way merge and Git revisions.",
   "license": "MIT",
   "author": "Goragod Wiriya",

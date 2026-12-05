@@ -1,3 +1,11 @@
+seam (1.2.1) unstable; urgency=medium
+
+  * Folder view: an entry that exists on one side only shows its name on the
+    other side too, faded and struck through.
+  * See CHANGELOG.md in the source for details.
+
+ -- Goragod Wiriya <2264492+goragodwiriya@users.noreply.github.com>  Sat, 05 Dec 2026 12:00:00 +0700
+
 seam (1.2.0) unstable; urgency=medium
 
   * Folder view toolbar: copy, delete, open with the default app, show in the

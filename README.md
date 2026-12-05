@@ -30,7 +30,7 @@ Seam compares files and folders side by side. You can edit both sides, copy chan
 Download `Seam_<version>_amd64.deb` from the [latest release](https://github.com/goragodwiriya/seam/releases/latest) and install it. The package targets Ubuntu 24.04 and derivatives (Linux Mint 22, Pop!_OS 24.04 and others) on x86-64, and it needs WebKitGTK 4.1.
 
 ```bash
-sudo apt install ./Seam_1.2.0_amd64.deb
+sudo apt install ./Seam_1.2.1_amd64.deb
 ```
 
 Open **Seam** from the application menu, or run it from a terminal:

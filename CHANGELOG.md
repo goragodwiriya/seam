@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1 — 2026-12-05
 
 - In the folder view, an entry that exists on one side only also shows its name on the other side, faded and struck through, so both halves keep the same tree shape.
 
