@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `integration/install-user.py --uninstall` removes a per-user install, and the script refuses to install beside the Debian package: both copies of the file manager actions were loaded, so every Seam item appeared twice.
+
 ## 1.2.2 — 2026-12-23
 
 - Arrows that act on one side point at the side that changes and take that side's colour (red for left, green for right): copy, delete and sync items in the Changes and Folder menus and the folder right-click menu, the copy buttons of the folder toolbar, the replace buttons of the edit toolbar, and the block arrows between the two editors.

@@ -1,14 +1,31 @@
 #!/usr/bin/env python3
-"""Install the built Seam executable and file-manager actions for this account."""
+"""Install the built Seam executable and file-manager actions for this account.
+
+With --uninstall, remove them again. Use that after installing the Debian package:
+the file managers read actions from both places and would show every item twice.
+"""
 import os
 from pathlib import Path
 import shlex
 import shutil
+import sys
 from tempfile import NamedTemporaryFile
 
 source = Path(__file__).resolve().parent
 data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
 binary = data / "seam/bin/seam"
+# The Debian package's copy of the first action; its presence means a system install.
+system_action = Path("/usr/share/nemo/actions/seam-1.nemo_action")
+installed = [
+    binary,
+    binary.with_name("seam-select"),
+    *(data / "nemo/actions" / action.name for action in source.glob("*.nemo_action")),
+    # Written by seam-select "mark"; it points at this account's helper.
+    data / "nemo/actions/seam-with-original.nemo_action",
+    data / "nautilus-python/extensions/seam_compare.py",
+    data / "icons/hicolor/128x128/apps/seam.png",
+    data / "applications/seam.desktop",
+]
 
 
 def install(target, content, mode):
@@ -26,6 +43,26 @@ def install(target, content, mode):
         finally:
             Path(tmp.name).unlink(missing_ok=True)
 
+
+if sys.argv[1:] == ["--uninstall"]:
+    removed = [path for path in installed if path.is_file() or path.is_symlink()]
+    for path in removed:
+        path.unlink()
+        print(f"Removed {path}")
+    for folder in (binary.parent, binary.parent.parent):
+        try:
+            folder.rmdir()
+        except OSError:
+            pass
+    print("Nothing to remove" if not removed else "Seam is no longer installed for this account")
+    sys.exit(0)
+if sys.argv[1:]:
+    sys.exit("Usage: install-user.py [--uninstall]")
+if system_action.exists():
+    sys.exit(
+        "The Seam package is installed system-wide, so its menu items would appear twice.\n"
+        "Remove the package first, or run this script with --uninstall to keep only the package."
+    )
 
 install(binary, source.parent / "release/seam", 0o755)
 selector = binary.with_name("seam-select")

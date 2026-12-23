@@ -124,7 +124,7 @@ cargo test --release --locked --manifest-path src-tauri/Cargo.toml
 cargo clippy --release --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-ถ้าต้องการใช้ binary ที่ build เองกับเมนูคลิกขวาโดยไม่ติดตั้งแพ็กเกจ ให้รัน `python3 integration/install-user.py` สคริปต์นี้ติดตั้งโปรแกรม เมนูพร้อมไอคอน และเมนูคลิกขวาลง `~/.local/share` และอ่าน binary จาก `release/seam` จึงต้องคัดลอก `src-tauri/target/release/seam` ไปไว้ที่นั่นก่อน
+ถ้าต้องการใช้ binary ที่ build เองกับเมนูคลิกขวาโดยไม่ติดตั้งแพ็กเกจ ให้รัน `python3 integration/install-user.py` สคริปต์นี้ติดตั้งโปรแกรม เมนูพร้อมไอคอน และเมนูคลิกขวาลง `~/.local/share` และอ่าน binary จาก `release/seam` จึงต้องคัดลอก `src-tauri/target/release/seam` ไปไว้ที่นั่นก่อน สคริปต์จะไม่ทำงานถ้าติดตั้งแพ็กเกจ Debian ไว้แล้ว เพราะเมนูคลิกขวาจะขึ้นซ้ำสองชุด ส่วน `python3 integration/install-user.py --uninstall` ใช้ถอนชุดที่ติดตั้งต่อผู้ใช้ออก เช่น หลังติดตั้งแพ็กเกจ
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) อธิบายการทำงานร่วมกันของ engine มุมมองต่าง ๆ และคำสั่ง IPC
 

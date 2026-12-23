@@ -124,7 +124,7 @@ cargo test --release --locked --manifest-path src-tauri/Cargo.toml
 cargo clippy --release --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
-To use a locally built binary with the file manager actions without installing the package, run `python3 integration/install-user.py`. It installs the program, a menu entry with its icon, and the file manager actions into `~/.local/share`, and reads the binary from `release/seam`, so copy `src-tauri/target/release/seam` there first.
+To use a locally built binary with the file manager actions without installing the package, run `python3 integration/install-user.py`. It installs the program, a menu entry with its icon, and the file manager actions into `~/.local/share`, and reads the binary from `release/seam`, so copy `src-tauri/target/release/seam` there first. It refuses to run while the Debian package is installed, because the file manager would then show every item twice; `python3 integration/install-user.py --uninstall` removes a per-user install, for example after installing the package.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes how the engine, the views and the IPC commands fit together.
 
