@@ -589,33 +589,39 @@ export default function App() {
         "-",
         {
           label: tab?.three ? t("Take Local block") : t("Copy block to right"),
+          icon: !tab?.three && <SideActionIcon action="copy" side="right" />,
           shortcut: "Alt+→",
           disabled: !editing,
           run: () => merge()?.push("right"),
         },
         {
           label: tab?.three ? t("Take Remote block") : t("Copy block to left"),
+          icon: !tab?.three && <SideActionIcon action="copy" side="left" />,
           shortcut: "Alt+←",
           disabled: !editing,
           run: () => merge()?.push("left"),
         },
         {
           label: t("Copy block to right, then next"),
+          icon: <SideActionIcon action="next" side="right" />,
           disabled: !editing || !!tab?.three,
           run: () => merge()?.step?.("right", true),
         },
         {
           label: t("Copy block to left, then next"),
+          icon: <SideActionIcon action="next" side="left" />,
           disabled: !editing || !!tab?.three,
           run: () => merge()?.step?.("left", true),
         },
         {
           label: t("Copy all to right"),
+          icon: <SideActionIcon action="all" side="right" />,
           disabled: !editing || !!tab?.three,
           run: () => merge()?.pushAll?.("right"),
         },
         {
           label: t("Copy all to left"),
+          icon: <SideActionIcon action="all" side="left" />,
           disabled: !editing || !!tab?.three,
           run: () => merge()?.pushAll?.("left"),
         },
@@ -704,11 +710,13 @@ export default function App() {
         "-",
         {
           label: t("Sync left → right…"),
+          icon: <SideActionIcon action="sync" side="right" />,
           disabled: !isFolder,
           run: () => folder()?.sync("left"),
         },
         {
           label: t("Sync right → left…"),
+          icon: <SideActionIcon action="sync" side="left" />,
           disabled: !isFolder,
           run: () => folder()?.sync("right"),
         },

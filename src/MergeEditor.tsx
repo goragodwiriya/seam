@@ -1038,7 +1038,11 @@ export default function MergeEditor(props: Props) {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pushAll(to)}
             >
-              {side === "left" ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
+              {side === "left" ? (
+                <ChevronsRight size={15} className="toward-right" />
+              ) : (
+                <ChevronsLeft size={15} className="toward-left" />
+              )}
             </button>,
             ...[false, true].map((forward) => {
               const Icon =
@@ -1066,7 +1070,7 @@ export default function MergeEditor(props: Props) {
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => step(to, forward)}
                 >
-                  <Icon size={15} />
+                  <Icon size={15} className={"toward-" + to} />
                 </button>
               );
             }),
@@ -1179,7 +1183,14 @@ export default function MergeEditor(props: Props) {
               return (
                 <button
                   key={b.index + from}
-                  className={"block-action " + from + " " + mode}
+                  className={
+                    "block-action " +
+                    from +
+                    " " +
+                    mode +
+                    " to-" +
+                    (from === "left" ? "right" : "left")
+                  }
                   style={{ top: from === "left" ? b.leftY : b.rightY }}
                   title={title(from)}
                   aria-label={title(from)}

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Copy and delete items in the Folder menu and the folder right-click menu show an icon with an arrow pointing at the side that changes, in that side's colour (red for left, green for right).
+- Arrows that act on one side point at the side that changes and take that side's colour (red for left, green for right): copy, delete and sync items in the Changes and Folder menus and the folder right-click menu, the copy buttons of the folder toolbar, the replace buttons of the edit toolbar, and the block arrows between the two editors.
 
 ## 1.2.1 — 2026-12-05
 

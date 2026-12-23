@@ -199,6 +199,13 @@ h1 {
   font-weight: 620;
   font-size: 13px;
 }
+/* Arrows that point at one side take that side's colour. */
+.toward-left {
+  color: var(--red);
+}
+.toward-right {
+  color: var(--green);
+}
 .side-icon {
   color: var(--red);
   display: grid;
@@ -1025,6 +1032,12 @@ footer {
 .block-action.right {
   right: 0;
 }
+.block-action.to-left {
+  color: var(--red);
+}
+.block-action.to-right {
+  color: var(--green);
+}
 .block-action:hover,
 .block-action:focus-visible {
   background: none;
@@ -1366,14 +1379,8 @@ main.compact .actions {
 .menu-item.danger .side-action {
   color: var(--red);
 }
-.side-action.left .side-arrow {
-  color: var(--red);
-}
 .side-action.right {
   margin-left: auto;
-}
-.side-action.right .side-arrow {
-  color: var(--green);
 }
 .menu-item kbd {
   font: inherit;

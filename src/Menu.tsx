@@ -1,6 +1,16 @@
 import { t } from "./i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, Trash2 } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Copy,
+  Files,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import type { Side } from "./protocol";
 
 export type MenuItem =
@@ -23,18 +33,26 @@ export interface MenuDef {
   items: MenuItem[];
 }
 
+const actionIcons = {
+  copy: Copy,
+  next: ArrowDownToLine,
+  all: Files,
+  sync: RefreshCw,
+  delete: Trash2,
+};
+
 /**
- * Copy or delete, with an arrow pointing at the side that changes, in that side's colour:
+ * An action with an arrow pointing at the side that changes, in that side's colour:
  * copying to the right is "copy →" in green, deleting on the left is "← delete" in red.
  */
-export function SideActionIcon({ action, side }: { action: "copy" | "delete"; side: Side }) {
+export function SideActionIcon({ action, side }: { action: keyof typeof actionIcons; side: Side }) {
   const Arrow = side === "left" ? ArrowLeft : ArrowRight;
-  const Thing = action === "copy" ? Copy : Trash2;
+  const Thing = actionIcons[action];
   return (
     <span className={"side-action " + side} aria-hidden>
-      {side === "left" && <Arrow size={14} strokeWidth={2.5} className="side-arrow" />}
+      {side === "left" && <Arrow size={14} strokeWidth={2.5} className="toward-left" />}
       <Thing size={13} />
-      {side === "right" && <Arrow size={14} strokeWidth={2.5} className="side-arrow" />}
+      {side === "right" && <Arrow size={14} strokeWidth={2.5} className="toward-right" />}
     </span>
   );
 }

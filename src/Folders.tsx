@@ -778,7 +778,11 @@ export default function Folders({
             t("Copy the selection to {side}", { side: sideName[to] }),
             !!working || !onSide(side),
             () => void copy(side),
-            side === "left" ? <ArrowRight size={15} /> : <ArrowLeft size={15} />,
+            side === "left" ? (
+              <ArrowRight size={15} className="toward-right" />
+            ) : (
+              <ArrowLeft size={15} className="toward-left" />
+            ),
           ),
         ];
         // Mirrored, so the copy buttons sit next to the middle.
