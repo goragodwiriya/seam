@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Copy and delete items in the Folder menu and the folder right-click menu show an icon with an arrow pointing at the side that changes, in that side's colour (red for left, green for right).
+
 ## 1.2.1 — 2026-12-05
 
 - In the folder view, an entry that exists on one side only also shows its name on the other side, faded and struck through, so both halves keep the same tree shape.

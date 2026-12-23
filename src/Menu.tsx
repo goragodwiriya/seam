@@ -1,6 +1,7 @@
 import { t } from "./i18n";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, Trash2 } from "lucide-react";
+import type { Side } from "./protocol";
 
 export type MenuItem =
   | "-"
@@ -10,6 +11,8 @@ export type MenuItem =
       disabled?: boolean;
       checked?: boolean;
       danger?: boolean;
+      /** Shown before the label; a list with any icon keeps a column for them. */
+      icon?: React.ReactNode;
       /** Toggles keep the menu open so several can be changed in a row. */
       keepOpen?: boolean;
       run?: () => void;
@@ -18,6 +21,22 @@ export type MenuItem =
 export interface MenuDef {
   label: string;
   items: MenuItem[];
+}
+
+/**
+ * Copy or delete, with an arrow pointing at the side that changes, in that side's colour:
+ * copying to the right is "copy →" in green, deleting on the left is "← delete" in red.
+ */
+export function SideActionIcon({ action, side }: { action: "copy" | "delete"; side: Side }) {
+  const Arrow = side === "left" ? ArrowLeft : ArrowRight;
+  const Thing = action === "copy" ? Copy : Trash2;
+  return (
+    <span className={"side-action " + side} aria-hidden>
+      {side === "left" && <Arrow size={14} strokeWidth={2.5} className="side-arrow" />}
+      <Thing size={13} />
+      {side === "right" && <Arrow size={14} strokeWidth={2.5} className="side-arrow" />}
+    </span>
+  );
 }
 
 /** A dropdown list; items with `items` open a submenu on hover. */
@@ -33,6 +52,7 @@ export function MenuList({
   const [sub, setSub] = useState<number>();
   const ref = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState({ x: 0, y: 0 });
+  const icons = items.some((item) => item !== "-" && item.icon);
   // Keep the list inside the window.
   useLayoutEffect(() => {
     const r = ref.current?.getBoundingClientRect();
@@ -70,6 +90,7 @@ export function MenuList({
               }}
             >
               <span className="menu-check">{item.checked && <Check size={13} />}</span>
+              {icons && <span className="menu-icon">{item.icon}</span>}
               <span className="menu-label">{item.label}</span>
               {item.shortcut && <kbd>{item.shortcut}</kbd>}
               {item.items && <ChevronRight size={13} className="menu-more" />}

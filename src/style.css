@@ -1352,6 +1352,29 @@ main.compact .actions {
 .menu-label {
   flex: 1;
 }
+.menu-icon {
+  width: 34px;
+  flex: none;
+  display: flex;
+}
+.side-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
+}
+.menu-item.danger .side-action {
+  color: var(--red);
+}
+.side-action.left .side-arrow {
+  color: var(--red);
+}
+.side-action.right {
+  margin-left: auto;
+}
+.side-action.right .side-arrow {
+  color: var(--green);
+}
 .menu-item kbd {
   font: inherit;
   font-size: 11.5px;

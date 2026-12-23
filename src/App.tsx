@@ -7,7 +7,7 @@ import { homeDir } from "@tauri-apps/api/path";
 import { listen } from "@tauri-apps/api/event";
 import { CopyX, FileDiff, Folder, Plus, X } from "lucide-react";
 import { api, type Paths, type Side, type Theme } from "./protocol";
-import { MenuBar, type MenuDef } from "./Menu";
+import { MenuBar, SideActionIcon, type MenuDef } from "./Menu";
 import FolderFilters, { patterns, readFilters } from "./FolderFilters";
 import { forgetMemory } from "./Folders";
 import Preferences from "./Preferences";
@@ -642,22 +642,26 @@ export default function App() {
       items: [
         {
           label: t("Copy selection to right"),
+          icon: <SideActionIcon action="copy" side="right" />,
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.copy("left"),
         },
         {
           label: t("Copy selection to left"),
+          icon: <SideActionIcon action="copy" side="left" />,
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.copy("right"),
         },
         {
           label: t("Delete selection on left…"),
+          icon: <SideActionIcon action="delete" side="left" />,
           danger: true,
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.remove("left"),
         },
         {
           label: t("Delete selection on right…"),
+          icon: <SideActionIcon action="delete" side="right" />,
           danger: true,
           disabled: !isFolder || !tab?.selected,
           run: () => folder()?.remove("right"),

@@ -18,7 +18,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { ContextMenu, type MenuItem } from "./Menu";
+import { ContextMenu, SideActionIcon, type MenuItem } from "./Menu";
 import {
   api,
   type FolderEntry,
@@ -688,23 +688,27 @@ export default function Folders({
       "-",
       {
         label: t("Copy {what} to {side}", { what: subject, side: sideName.right }),
+        icon: <SideActionIcon action="copy" side="right" />,
         disabled: !!working || (!inSelection && !entry.left),
         run: () => void copy("left"),
       },
       {
         label: t("Copy {what} to {side}", { what: subject, side: sideName.left }),
+        icon: <SideActionIcon action="copy" side="left" />,
         disabled: !!working || (!inSelection && !entry.right),
         run: () => void copy("right"),
       },
       "-",
       {
         label: t("Delete {what} in {side}…", { what: subject, side: sideName.left }),
+        icon: <SideActionIcon action="delete" side="left" />,
         danger: true,
         disabled: !!working || (!inSelection && !entry.left),
         run: () => void remove("left"),
       },
       {
         label: t("Delete {what} in {side}…", { what: subject, side: sideName.right }),
+        icon: <SideActionIcon action="delete" side="right" />,
         danger: true,
         disabled: !!working || (!inSelection && !entry.right),
         run: () => void remove("right"),
